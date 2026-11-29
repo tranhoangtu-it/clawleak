@@ -169,6 +169,19 @@ export interface GuardInstallResult {
   claudeSettingsPath?: string;
 }
 
+export interface GuardUninstallOptions {
+  cwd?: string;
+  gitHook?: boolean;
+  claudeHook?: boolean;
+}
+
+export interface GuardUninstallResult {
+  removedGitHook: boolean;
+  gitHookPath?: string;
+  removedClaudeHook: boolean;
+  claudeSettingsPath?: string;
+}
+
 export interface HookEvaluation {
   allowed: boolean;
   hookType: "PreToolUse" | "UserPromptSubmit" | "Unknown";

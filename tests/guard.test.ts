@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { evaluateHookPayload, installGuards } from "../src/index.js";
+import { evaluateHookPayload, installGuards, uninstallGuards } from "../src/index.js";
 
 const tempDirs: string[] = [];
 
@@ -150,5 +150,38 @@ describe("guard hook evaluator & installer", () => {
     expect(res.updatedGitignore).toBe(false);
     expect(res.installedGitHook).toBe(false);
     expect(res.installedClaudeHook).toBe(false);
+  });
+
+  it("uninstalls clawleak hooks cleanly while preserving existing user hooks", () => {
+    const cwd = makeRepo(true);
+    const gitHook = path.join(cwd, ".git", "hooks", "pre-commit");
+    fs.mkdirSync(path.dirname(gitHook), { recursive: true });
+    fs.writeFileSync(gitHook, "#!/bin/sh\necho user-check\n");
+
+    const claudeSettings = path.join(cwd, ".claude", "settings.json");
+    fs.mkdirSync(path.dirname(claudeSettings), { recursive: true });
+    fs.writeFileSync(
+      claudeSettings,
+      JSON.stringify({
+        hooks: {
+          PreToolUse: [{ matcher: "Write", hooks: [{ type: "command", command: "eslint --fix" }] }],
+        },
+      }),
+    );
+
+    installGuards({ cwd, gitignore: false, commandPrefix: "clawleak" });
+    expect(fs.readFileSync(gitHook, "utf-8")).toContain("clawleak scan --staged");
+
+    const removed = uninstallGuards({ cwd });
+    expect(removed.removedGitHook).toBe(true);
+    expect(removed.removedClaudeHook).toBe(true);
+    expect(fs.readFileSync(gitHook, "utf-8")).toContain("echo user-check");
+    expect(fs.readFileSync(gitHook, "utf-8")).not.toContain("clawleak");
+
+    const parsedSettings = JSON.parse(fs.readFileSync(claudeSettings, "utf-8")) as {
+      hooks: { PreToolUse: Array<{ matcher: string }> };
+    };
+    expect(parsedSettings.hooks.PreToolUse).toHaveLength(1);
+    expect(parsedSettings.hooks.PreToolUse[0]?.matcher).toBe("Write");
   });
 });

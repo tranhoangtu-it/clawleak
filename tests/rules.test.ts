@@ -74,14 +74,19 @@ const FIXTURES = {
   grafanaTok: ["glsa", "MockGrafanaServiceAccount0123456", "a1b2c3d4"].join("_"),
   algoliaKey: "a1b2c3d4e5f60718293a4b5c6d7e8f90",
   postmarkTok: ["a1b2c3d4", "e5f6", "4789", "8abc", "def012345678"].join("-"),
+  circleCiTok: ["ccpat", "MockCircleCiPersonalToken0123456789"].join("_"),
+  figmaTok: ["figd", "MockFigmaPersonalAccessToken0123456789"].join("_"),
+  notionTok: ["ntn", "MockNotionInternalIntegrationToken0123456789Ab"].join("_"),
+  buildkiteTok: ["bkua", `${"0123456789abcdef".repeat(2)}01234567`].join("_"),
+  tailscaleKey: ["tskey", "auth", "kMockTailscaleKey-0123456789Ab"].join("-"),
   jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
   pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 55 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(55);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(55);
+  it("exports 60 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(60);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(60);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -170,6 +175,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       `GRAFANA=${FIXTURES.grafanaTok}`,
       `ALGOLIA_ADMIN_KEY="${FIXTURES.algoliaKey}"`,
       `POSTMARK_SERVER_TOKEN="${FIXTURES.postmarkTok}"`,
+      `CIRCLECI=${FIXTURES.circleCiTok}`,
+      `FIGMA=${FIXTURES.figmaTok}`,
+      `NOTION=${FIXTURES.notionTok}`,
+      `BUILDKITE=${FIXTURES.buildkiteTok}`,
+      `TAILSCALE=${FIXTURES.tailscaleKey}`,
       `DB="postgres://admin:ProdPass9876!@db.internal:5432/app"`,
       `AUTH="Authorization: Bearer ${FIXTURES.jwt}"`,
       FIXTURES.pemHeader,
@@ -194,6 +204,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "grafana-service-token",
       "algolia-admin-key",
       "postmark-server-token",
+      "circleci-personal-token",
+      "figma-pat",
+      "notion-integration-token",
+      "buildkite-agent-token",
+      "tailscale-auth-key",
       "linear-api-key",
       "sendgrid-api-key",
       "telegram-bot-token",

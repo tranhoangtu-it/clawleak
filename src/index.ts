@@ -15,7 +15,7 @@ export {
 } from "./discovery.js";
 export { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 export { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";
-export { evaluateHookPayload, installGuards } from "./guard.js";
+export { evaluateHookPayload, installGuards, uninstallGuards } from "./guard.js";
 export { scanGitHistory } from "./history.js";
 export { DEFAULT_CLAWLEAKIGNORE_ENTRIES, formatInitReport, initWorkspace } from "./init.js";
 export {
@@ -49,6 +49,8 @@ export {
   type GitExposureIssue,
   type GuardInstallOptions,
   type GuardInstallResult,
+  type GuardUninstallOptions,
+  type GuardUninstallResult,
   type HistoryScanOptions,
   type HookEvaluation,
   type HygieneScore,

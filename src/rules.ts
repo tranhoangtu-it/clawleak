@@ -1,4 +1,4 @@
-import type { AgentSource, RuleCategory, SecretRule } from "./types.js";
+import type { AgentSource, RuleCategory, SecretRule, Severity } from "./types.js";
 
 export const VALID_RULE_CATEGORIES: ReadonlySet<RuleCategory> = new Set([
   "ai-llm",
@@ -9,11 +9,14 @@ export const VALID_RULE_CATEGORIES: ReadonlySet<RuleCategory> = new Set([
 
 export function filterRules(
   rules: SecretRule[],
-  options: { category?: RuleCategory; query?: string } = {},
+  options: { category?: RuleCategory; query?: string; severity?: Severity } = {},
 ): SecretRule[] {
   const query = options.query?.trim().toLowerCase();
   return rules.filter((r) => {
     if (options.category && r.category !== options.category) {
+      return false;
+    }
+    if (options.severity && r.severity !== options.severity) {
       return false;
     }
     if (query) {
@@ -530,6 +533,56 @@ export const BUILTIN_RULES: SecretRule[] = [
       /(?:POSTMARK_API_TOKEN|POSTMARK_SERVER_TOKEN)["'\s:=]+([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?=[^a-f0-9-]|$)/g,
     captureGroup: 1,
     redactionTag: "POSTMARK_TOKEN",
+  },
+  {
+    id: "circleci-personal-token",
+    name: "CircleCI Personal API Token",
+    provider: "CircleCI",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "CircleCI personal API token (ccpat_*).",
+    pattern: /\bccpat_[A-Za-z0-9_]{30,}\b/g,
+    redactionTag: "CIRCLECI_TOKEN",
+  },
+  {
+    id: "figma-pat",
+    name: "Figma Personal Access Token",
+    provider: "Figma",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Figma personal access token (figd_*).",
+    pattern: /\bfigd_[A-Za-z0-9_-]{35,}\b/g,
+    redactionTag: "FIGMA_PAT",
+  },
+  {
+    id: "notion-integration-token",
+    name: "Notion Integration Token",
+    provider: "Notion",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Notion internal integration token (ntn_*).",
+    pattern: /\bntn_[A-Za-z0-9]{40,}\b/g,
+    redactionTag: "NOTION_TOKEN",
+  },
+  {
+    id: "buildkite-agent-token",
+    name: "Buildkite Agent Token",
+    provider: "Buildkite",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "Buildkite agent registration token (bkua_*).",
+    pattern: /\bbkua_[a-f0-9]{40}\b/g,
+    redactionTag: "BUILDKITE_TOKEN",
+  },
+  {
+    id: "tailscale-auth-key",
+    name: "Tailscale Auth / API Key",
+    provider: "Tailscale",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "Tailscale pre-auth or control plane API key (tskey-auth-* / tskey-api-*).",
+    pattern: /\btskey-(?:auth|api)-[A-Za-z0-9_-]{18,}\b/g,
+    redactionTag: "TAILSCALE_KEY",
   },
   {
     id: "linear-api-key",

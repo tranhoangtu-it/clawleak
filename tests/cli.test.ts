@@ -30,11 +30,12 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.5.0");
+    expect(ver.stdout.trim()).toBe("1.6.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
     expect(help.stdout).toContain("clawleak guard install");
+    expect(help.stdout).toContain("clawleak guard uninstall");
     expect(help.stdout).toContain("clawleak history");
     expect(help.stdout).toContain("clawleak init");
     expect(help.stdout).toContain("--diff <ref>");
@@ -43,7 +44,20 @@ describe("clawleak compiled CLI E2E", () => {
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(55);
+    expect(parsed.count).toBe(60);
+
+    const critRules = spawnSync(
+      "node",
+      [CLI_PATH, "rules", "--severity", "critical", "--search", "tailscale", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(critRules.status).toBe(0);
+    const critParsed = JSON.parse(critRules.stdout) as {
+      count: number;
+      rules: Array<{ id: string; severity: string }>;
+    };
+    expect(critParsed.count).toBe(1);
+    expect(critParsed.rules[0]?.id).toBe("tailscale-auth-key");
 
     const filteredRules = spawnSync(
       "node",

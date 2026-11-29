@@ -2,7 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { RECOMMENDED_GITIGNORE_ENTRIES } from "./discovery.js";
 import { scanText } from "./scanner.js";
-import type { Finding, GuardInstallOptions, GuardInstallResult, HookEvaluation } from "./types.js";
+import type {
+  Finding,
+  GuardInstallOptions,
+  GuardInstallResult,
+  GuardUninstallOptions,
+  GuardUninstallResult,
+  HookEvaluation,
+} from "./types.js";
 
 const GIT_HOOK_MARKER_START = "# >>> clawleak guard pre-commit >>>";
 const GIT_HOOK_MARKER_END = "# <<< clawleak guard pre-commit <<<";
@@ -290,5 +297,100 @@ export function installGuards(options: GuardInstallOptions = {}): GuardInstallRe
     ...(gitHookPath ? { gitHookPath } : {}),
     installedClaudeHook: claudeSettingsPath !== undefined,
     ...(claudeSettingsPath ? { claudeSettingsPath } : {}),
+  };
+}
+
+function removeGitPreCommitHook(cwd: string): string | null {
+  const hookPath = path.join(cwd, ".git", "hooks", "pre-commit");
+  if (!fs.existsSync(hookPath)) {
+    return null;
+  }
+  const existing = fs.readFileSync(hookPath, "utf-8");
+  const startIdx = existing.indexOf(GIT_HOOK_MARKER_START);
+  const endIdx = existing.indexOf(GIT_HOOK_MARKER_END);
+  if (startIdx < 0 || endIdx < startIdx) {
+    return null;
+  }
+  const afterEnd = endIdx + GIT_HOOK_MARKER_END.length;
+  const remaining = `${existing.slice(0, startIdx)}${existing.slice(afterEnd)}`.trim();
+  if (!remaining || remaining === "#!/bin/sh" || remaining === "#!/bin/sh\nset -e") {
+    fs.rmSync(hookPath, { force: true });
+  } else {
+    fs.writeFileSync(hookPath, `${remaining}\n`, { encoding: "utf-8", mode: 0o755 });
+  }
+  return hookPath;
+}
+
+function removeClaudePreToolUseHook(cwd: string): string | null {
+  const settingsPath = path.join(cwd, ".claude", "settings.json");
+  if (!fs.existsSync(settingsPath)) {
+    return null;
+  }
+  let settings: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    settings = parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+
+  const hooksObj =
+    settings.hooks && typeof settings.hooks === "object" && !Array.isArray(settings.hooks)
+      ? ({ ...(settings.hooks as Record<string, unknown>) } as Record<string, unknown>)
+      : null;
+  if (!hooksObj || !Array.isArray(hooksObj.PreToolUse)) {
+    return null;
+  }
+
+  const beforeLen = hooksObj.PreToolUse.length;
+  const kept = hooksObj.PreToolUse.filter((entry) => {
+    if (!entry || typeof entry !== "object") {
+      return true;
+    }
+    const inner = (entry as Record<string, unknown>).hooks;
+    if (!Array.isArray(inner)) {
+      return true;
+    }
+    return !inner.some(
+      (h) =>
+        h &&
+        typeof h === "object" &&
+        String((h as Record<string, unknown>).command ?? "").includes("guard check-stdin"),
+    );
+  });
+
+  if (kept.length === beforeLen) {
+    return null;
+  }
+  if (kept.length === 0) {
+    Reflect.deleteProperty(hooksObj, "PreToolUse");
+  } else {
+    hooksObj.PreToolUse = kept;
+  }
+  if (Object.keys(hooksObj).length === 0) {
+    Reflect.deleteProperty(settings, "hooks");
+  } else {
+    settings.hooks = hooksObj;
+  }
+  fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, "utf-8");
+  return settingsPath;
+}
+
+/**
+ * Cleanly uninstall clawleak Git pre-commit & Claude Code PreToolUse hook blocks while preserving user hooks.
+ */
+export function uninstallGuards(options: GuardUninstallOptions = {}): GuardUninstallResult {
+  const cwd = path.resolve(options.cwd ?? process.cwd());
+  const removedGit = options.gitHook !== false ? removeGitPreCommitHook(cwd) : null;
+  const removedClaude = options.claudeHook !== false ? removeClaudePreToolUseHook(cwd) : null;
+
+  return {
+    removedGitHook: removedGit !== null,
+    ...(removedGit ? { gitHookPath: removedGit } : {}),
+    removedClaudeHook: removedClaude !== null,
+    ...(removedClaude ? { claudeSettingsPath: removedClaude } : {}),
   };
 }

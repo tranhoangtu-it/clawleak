@@ -3,7 +3,7 @@ import path from "node:path";
 import { writeBaseline } from "./baseline.js";
 import { cleanFiles } from "./clean.js";
 import { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
-import { evaluateHookPayload, installGuards } from "./guard.js";
+import { evaluateHookPayload, installGuards, uninstallGuards } from "./guard.js";
 import { scanGitHistory } from "./history.js";
 import { formatInitReport, initWorkspace } from "./init.js";
 import {
@@ -89,6 +89,7 @@ function helpText(): string {
     "  clawleak history [range] [options]       Scan git commit history diffs for leaked secrets",
     "  clawleak clean [paths...] [options]      Scrub secrets cleanly in JSON/JSONL/text",
     "  clawleak guard install [options]         Harden .gitignore + Git & Claude Code hooks",
+    "  clawleak guard uninstall [options]       Remove clawleak hooks while keeping user hooks",
     "  clawleak guard check-stdin               Evaluate Claude Code hook stdin payload",
     "  clawleak doctor [options]                Audit hooks, .gitignore hygiene & key permissions",
     "  clawleak init [options]                  Bootstrap .clawleakignore and optional rules/baseline",
@@ -105,6 +106,7 @@ function helpText(): string {
     "      --diff <ref>          Scan files added/modified relative to git ref (e.g. origin/main)",
     "      --max-commits <n>     Max commits to scan in 'history' mode (default: 50, 1..5000)",
     "      --category <cat>      Filter 'rules' by category (ai-llm|cloud-vcs|infra-auth|agent-config)",
+    "      --severity <lvl>      Filter 'rules' by severity (critical|high|medium|low)",
     "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
     "      --rules <file>        Load custom regex rules JSON (default: .clawleak.rules.json)",
     "      --baseline <file>     Suppress known findings in baseline JSON (.clawleak-baseline.json)",
@@ -184,6 +186,7 @@ interface ParsedCli {
   diffRef?: string;
   maxCommits?: number;
   ruleCategory?: RuleCategory;
+  ruleSeverity?: Severity;
   ruleQuery?: string;
   json: boolean;
   sarif: boolean;
@@ -312,6 +315,9 @@ function parseArgs(argv: string[]): ParsedCli {
       i++;
     } else if (arg === "--category") {
       parsed.ruleCategory = parseRuleCategory(readNextArg(argv, i, arg), arg);
+      i++;
+    } else if (arg === "--severity") {
+      parsed.ruleSeverity = parseSeverity(readNextArg(argv, i, arg), arg);
       i++;
     } else if (arg === "-q" || arg === "--search") {
       parsed.ruleQuery = readNextArg(argv, i, arg);
@@ -444,6 +450,7 @@ async function main(): Promise<void> {
     const customRules = loadCustomRules(cwd, cli.rulesFile);
     const allRules = filterRules([...BUILTIN_RULES, ...customRules], {
       category: cli.ruleCategory,
+      severity: cli.ruleSeverity,
       query: cli.ruleQuery,
     });
     if (cli.json) {
@@ -539,8 +546,26 @@ async function main(): Promise<void> {
       }
       return;
     }
+    if (sub === "uninstall") {
+      const res = uninstallGuards({
+        cwd: cli.cwd,
+        gitHook: cli.gitHook,
+        claudeHook: cli.claudeHook,
+      });
+      if (cli.json) {
+        writeOutput(`${JSON.stringify(res, null, 2)}\n`, cli.output);
+      } else {
+        const lines = [
+          "clawleak guard uninstall complete:",
+          `  git pre-commit hook : ${res.removedGitHook ? res.gitHookPath : "not present"}`,
+          `  Claude PreToolUse   : ${res.removedClaudeHook ? res.claudeSettingsPath : "not present"}`,
+        ];
+        writeOutput(`${lines.join("\n")}\n`, cli.output);
+      }
+      return;
+    }
     if (sub !== "install") {
-      throw new Error(`Unknown guard subcommand '${sub}'. Expected install|check-stdin.`);
+      throw new Error(`Unknown guard subcommand '${sub}'. Expected install|uninstall|check-stdin.`);
     }
     const res = installGuards({
       cwd: cli.cwd,
