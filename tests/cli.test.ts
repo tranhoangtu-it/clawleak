@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.7.0");
+    expect(ver.stdout.trim()).toBe("1.8.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -38,6 +38,7 @@ describe("clawleak compiled CLI E2E", () => {
     expect(help.stdout).toContain("clawleak guard uninstall");
     expect(help.stdout).toContain("clawleak history");
     expect(help.stdout).toContain("clawleak init");
+    expect(help.stdout).toContain("--source <src>");
     expect(help.stdout).toContain("--diff <ref>");
     expect(help.stdout).toContain("--format <fmt>");
     expect(help.stdout).toContain("--junit");
@@ -45,7 +46,7 @@ describe("clawleak compiled CLI E2E", () => {
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(65);
+    expect(parsed.count).toBe(70);
 
     const critRules = spawnSync(
       "node",
@@ -270,5 +271,28 @@ describe("clawleak compiled CLI E2E", () => {
       { encoding: "utf-8" },
     );
     expect(badFmt.status).toBe(2);
+
+    fs.mkdirSync(path.join(cwd, ".cursor"), { recursive: true });
+    fs.writeFileSync(
+      path.join(cwd, ".cursor", "mcp.json"),
+      JSON.stringify({ mcpServers: { gh: { env: { GITHUB_TOKEN: SYNTH_GH } } } }),
+    );
+    const srcCli = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--source", "cursor", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(srcCli.status).toBe(0);
+    const srcParsed = JSON.parse(srcCli.stdout) as { findings: Array<{ source: string }> };
+    expect(srcParsed.findings.length).toBeGreaterThanOrEqual(1);
+    expect(srcParsed.findings.every((f) => f.source === "cursor")).toBe(true);
+
+    const badSrc = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--source", "not-a-store"],
+      { encoding: "utf-8" },
+    );
+    expect(badSrc.status).toBe(2);
+    expect(badSrc.stderr).toContain("Invalid --source");
   });
 });

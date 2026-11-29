@@ -11,7 +11,9 @@ export {
   auditGitHygiene,
   classifyPathSource,
   discoverScanTargets,
+  parseAgentSources,
   RECOMMENDED_GITIGNORE_ENTRIES,
+  VALID_AGENT_SOURCES,
 } from "./discovery.js";
 export { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 export { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";

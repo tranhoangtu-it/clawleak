@@ -4,6 +4,56 @@ import os from "node:os";
 import path from "node:path";
 import type { AgentSource, GitExposureIssue, ScanOptions, ScanTarget } from "./types.js";
 
+export const VALID_AGENT_SOURCES: ReadonlySet<AgentSource> = new Set<AgentSource>([
+  "claude-code",
+  "codex",
+  "gemini-cli",
+  "cursor",
+  "windsurf",
+  "vscode-mcp",
+  "claude-desktop",
+  "opencode",
+  "cline",
+  "continue",
+  "zed",
+  "aider",
+  "dotenv",
+  "git-repo",
+]);
+
+/**
+ * Parse and validate comma-separated or repeated `--source` agent/file store names.
+ */
+export function parseAgentSources(raw: string | string[]): AgentSource[] {
+  const inputs = Array.isArray(raw) ? raw : [raw];
+  const seen = new Set<AgentSource>();
+  const ordered: AgentSource[] = [];
+  for (const item of inputs) {
+    for (const part of item.split(",")) {
+      const normalized = part.trim().toLowerCase();
+      if (!normalized) {
+        continue;
+      }
+      if (!VALID_AGENT_SOURCES.has(normalized as AgentSource)) {
+        throw new Error(
+          `Invalid --source '${part.trim()}'. Expected one of: ${[...VALID_AGENT_SOURCES].join("|")}.`,
+        );
+      }
+      const typed = normalized as AgentSource;
+      if (!seen.has(typed)) {
+        seen.add(typed);
+        ordered.push(typed);
+      }
+    }
+  }
+  if (ordered.length === 0) {
+    throw new Error(
+      `Empty --source value. Expected one of: ${[...VALID_AGENT_SOURCES].join("|")}.`,
+    );
+  }
+  return ordered;
+}
+
 const SKIP_DIRS = new Set([
   ".git",
   "node_modules",

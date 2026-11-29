@@ -16,7 +16,7 @@ import {
   type Severity,
 } from "./types.js";
 
-export const TOOL_VERSION = "1.7.0";
+export const TOOL_VERSION = "1.8.0";
 const DEFAULT_MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024;
 const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
 
@@ -393,7 +393,10 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
   const maxBytes = options.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE_BYTES;
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
   const customRules = options.customRules ?? loadCustomRules(cwd, options.rulesFile);
-  const targets = discoverScanTargets(options);
+  const sourceFilter =
+    options.sources && options.sources.length > 0 ? new Set<AgentSource>(options.sources) : null;
+  const discovered = discoverScanTargets(options);
+  const targets = sourceFilter ? discovered.filter((t) => sourceFilter.has(t.source)) : discovered;
 
   const countsByStore = new Map<AgentSource, number>();
   const allFindings: Finding[] = [];
@@ -466,7 +469,10 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
     countsBySource[f.source] = (countsBySource[f.source] ?? 0) + 1;
   }
 
-  const gitIssues = options.targets && options.targets.length > 0 ? [] : auditGitHygiene(cwd);
+  const rawGitIssues = options.targets && options.targets.length > 0 ? [] : auditGitHygiene(cwd);
+  const gitIssues = sourceFilter
+    ? rawGitIssues.filter((g) => sourceFilter.has(classifyPathSource(path.join(cwd, g.path))))
+    : rawGitIssues;
   const hygiene = computeHygieneScore(filteredFindings, gitIssues);
 
   return {

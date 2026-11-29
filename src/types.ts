@@ -81,6 +81,7 @@ export interface ScanOptions {
   cwd?: string;
   homeDir?: string;
   targets?: string[];
+  sources?: AgentSource[];
   includeHome?: boolean;
   includeRepo?: boolean;
   agentsOnly?: boolean;
@@ -100,6 +101,7 @@ export interface HistoryScanOptions {
   cwd?: string;
   range?: string;
   maxCommits?: number;
+  sources?: AgentSource[];
   ignoreRules?: string[];
   rulesFile?: string;
   customRules?: SecretRule[];

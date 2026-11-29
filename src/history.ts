@@ -68,6 +68,8 @@ export function scanGitHistory(options: HistoryScanOptions = {}): ScanReport {
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
   const customRules = options.customRules ?? loadCustomRules(cwd, options.rulesFile);
+  const sourceFilter =
+    options.sources && options.sources.length > 0 ? new Set<AgentSource>(options.sources) : null;
 
   const args = [
     "log",
@@ -133,6 +135,10 @@ export function scanGitHistory(options: HistoryScanOptions = {}): ScanReport {
       }
 
       const source = classifyPathSource(currentFile);
+      if (sourceFilter && !sourceFilter.has(source)) {
+        currentLine++;
+        continue;
+      }
       if (!scannedEntries.has(entryKey)) {
         scannedEntries.add(entryKey);
         countsByStore.set(source, (countsByStore.get(source) ?? 0) + 1);

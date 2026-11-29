@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { writeBaseline } from "./baseline.js";
 import { cleanFiles } from "./clean.js";
+import { parseAgentSources } from "./discovery.js";
 import { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 import { evaluateHookPayload, installGuards, uninstallGuards } from "./guard.js";
 import { scanGitHistory } from "./history.js";
@@ -17,6 +18,7 @@ import {
 import { BUILTIN_RULES, VALID_RULE_CATEGORIES, filterRules } from "./rules.js";
 import { TOOL_VERSION, loadCustomRules, scanWorkspace } from "./scanner.js";
 import {
+  type AgentSource,
   type OutputFormat,
   type RuleCategory,
   SEVERITY_RANK,
@@ -103,6 +105,7 @@ function helpText(): string {
     "      --home <dir>          Override home directory for agent stores",
     "      --agents-only         Audit AI agent stores only (skip general repo source files)",
     "      --repo-only           Audit workspace files only (skip ~/.claude, ~/.codex, ~/.gemini)",
+    "      --source <src>        Filter to agent/file source(s) (repeatable or comma-separated)",
     "      --staged              Scan Git staged files plus repo agent configs",
     "      --diff <ref>          Scan files added/modified relative to git ref (e.g. origin/main)",
     "      --max-commits <n>     Max commits to scan in 'history' mode (default: 50, 1..5000)",
@@ -180,6 +183,7 @@ interface ParsedCli {
   subcommand?: string;
   positionals: string[];
   targets: string[];
+  sources: AgentSource[];
   cwd?: string;
   homeDir?: string;
   agentsOnly: boolean;
@@ -219,6 +223,7 @@ function parseArgs(argv: string[]): ParsedCli {
     command: "scan",
     positionals: [],
     targets: [],
+    sources: [],
     agentsOnly: false,
     repoOnly: false,
     staged: false,
@@ -309,6 +314,13 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.agentsOnly = true;
     } else if (arg === "--repo-only") {
       parsed.repoOnly = true;
+    } else if (arg === "--source") {
+      for (const s of parseAgentSources(readNextArg(argv, i, arg))) {
+        if (!parsed.sources.includes(s)) {
+          parsed.sources.push(s);
+        }
+      }
+      i++;
     } else if (arg === "--staged") {
       parsed.staged = true;
     } else if (arg === "--diff") {
@@ -496,6 +508,7 @@ async function main(): Promise<void> {
       cwd: cli.cwd,
       homeDir: cli.homeDir,
       targets: combinedTargets.length > 0 ? combinedTargets : undefined,
+      sources: cli.sources.length > 0 ? cli.sources : undefined,
       agentsOnly: cli.agentsOnly,
       repoOnly: cli.repoOnly,
       rulesFile: cli.rulesFile,
@@ -616,6 +629,7 @@ async function main(): Promise<void> {
       cwd: cli.cwd,
       range: cli.positionals[0],
       maxCommits: cli.maxCommits,
+      sources: cli.sources.length > 0 ? cli.sources : undefined,
       ignoreRules: cli.ignoreRules,
       rulesFile: cli.rulesFile,
       customRules,
@@ -631,6 +645,7 @@ async function main(): Promise<void> {
     cwd: cli.cwd,
     homeDir: cli.homeDir,
     targets: combinedTargets.length > 0 ? combinedTargets : undefined,
+    sources: cli.sources.length > 0 ? cli.sources : undefined,
     agentsOnly: cli.agentsOnly,
     repoOnly: cli.repoOnly,
     staged: cli.staged,

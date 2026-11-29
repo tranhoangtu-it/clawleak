@@ -84,14 +84,19 @@ const FIXTURES = {
   honeycombKey: ["hcaik", "0123456789abcdefghjkmnpqrstuvw"].join("_"),
   oktaTok: "00MockOktaApiTokenValue0123456789AbCdEfG12",
   newRelicKey: ["NRAK", "0123456789ABCDEFGHJKLMNPQRS"].join("-"),
+  elevenLabsKey: ["sk", "0123456789abcdef0123456789abcdef0123456789abcdef"].join("_"),
+  hubspotPat: ["pat", "na1", "a1b2c3d4", "e5f6", "4789", "abcd", "0123456789ef"].join("-"),
+  airtablePat: ["patAbCdEf01234567", "0123456789abcdef".repeat(4)].join("."),
+  clickupTok: ["pk", "12345678", "A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6"].join("_"),
+  asanaPat: ["1/1204958172635401", "a1b2c3d4e5f60718293a4b5c6d7e8f90"].join(":"),
   jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
   pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 65 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(65);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(65);
+  it("exports 70 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(70);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(70);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -273,6 +278,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ["linear-webhook-secret", FIXTURES.linearWh],
     ["digitalocean-pat", FIXTURES.doPat],
     ["azure-storage-conn-str", FIXTURES.azureStorage],
+    ["elevenlabs-api-key", FIXTURES.elevenLabsKey],
+    ["hubspot-pat", FIXTURES.hubspotPat],
+    ["airtable-pat", FIXTURES.airtablePat],
+    ["clickup-personal-token", FIXTURES.clickupTok],
+    ["asana-pat", FIXTURES.asanaPat],
   ])("independently matches %s with zero plaintext leak in preview", (expectedId, token) => {
     const res = scanText(`TOKEN=${token}`, { file: "a.txt", source: "git-repo" });
     expect(res.some((r) => r.id === expectedId)).toBe(true);

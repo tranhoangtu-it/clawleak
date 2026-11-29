@@ -11,6 +11,8 @@ import {
   formatMarkdownReport,
   formatSarifReport,
   formatTextReport,
+  parseAgentSources,
+  scanGitHistory,
   scanWorkspace,
 } from "../src/index.js";
 
@@ -171,7 +173,7 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     };
     expect(sarif.version).toBe("2.1.0");
     expect(sarif.runs[0]?.tool.driver.name).toBe("clawleak");
-    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(65);
+    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(70);
     expect(sarif.runs[0]?.results[0]?.ruleId).toBe("github-pat");
 
     const md = formatMarkdownReport(report);
@@ -314,5 +316,35 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     const sixCrits = Array.from({ length: 6 }, (_, i) => ({ ...crit, fingerprint: `fp${i}` }));
     expect(computeHygieneScore(sixCrits, []).score).toBe(0);
     expect(computeHygieneScore(sixCrits, []).grade).toBe("F");
+  });
+
+  it("filters scanWorkspace and scanGitHistory targets by --source / sources", () => {
+    expect(parseAgentSources("Cursor, dotenv ,cursor")).toEqual(["cursor", "dotenv"]);
+    expect(() => parseAgentSources("nonexistent-agent")).toThrow(/Invalid --source/);
+
+    const { cwd, homeDir } = makeSandbox();
+    initIsolatedGitRepo(cwd);
+    fs.mkdirSync(path.join(cwd, ".cursor"), { recursive: true });
+    fs.mkdirSync(path.join(cwd, ".claude"), { recursive: true });
+    fs.writeFileSync(
+      path.join(cwd, ".cursor", "mcp.json"),
+      JSON.stringify({ mcpServers: { gh: { env: { GITHUB_TOKEN: SYNTH_GH } } } }),
+    );
+    fs.writeFileSync(path.join(cwd, ".env"), `API_KEY=${SYNTH_STRIPE}\n`);
+    fs.writeFileSync(
+      path.join(cwd, ".claude", "settings.local.json"),
+      JSON.stringify({ permissions: { allow: [`Bash(ANTHROPIC_API_KEY=${SYNTH_ANTHROPIC} ls)`] } }),
+    );
+
+    execFileSync("git", ["add", "-A"], { cwd, stdio: "ignore" });
+    execFileSync("git", ["commit", "-m", "seed"], { cwd, stdio: "ignore" });
+
+    const filteredWs = scanWorkspace({ cwd, homeDir, sources: ["cursor", "dotenv"] });
+    expect(filteredWs.findings.map((f) => f.source).sort()).toEqual(["cursor", "dotenv"]);
+    expect(filteredWs.gitIssues.every((g) => g.path === ".env")).toBe(true);
+
+    const filteredHist = scanGitHistory({ cwd, sources: ["dotenv"] });
+    expect(filteredHist.findings).toHaveLength(1);
+    expect(filteredHist.findings[0]?.source).toBe("dotenv");
   });
 });
