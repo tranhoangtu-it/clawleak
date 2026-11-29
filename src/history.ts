@@ -50,6 +50,18 @@ function normalizeGitLogOutput(cwd: string, args: string[]): string {
   }
 }
 
+/** Validate optional single-line git log filter values such as --since / --author. */
+function normalizeGitLogFilter(value: string | undefined, flagName: string): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (!trimmed || /[\r\n\0]/.test(trimmed)) {
+    throw new Error(`Invalid ${flagName} filter: expected a non-empty single-line value.`);
+  }
+  return trimmed;
+}
+
 /**
  * Scan added lines across git commit history diffs for leaked secrets, honoring ignore rules and baselines.
  */
@@ -64,6 +76,8 @@ export function scanGitHistory(options: HistoryScanOptions = {}): ScanReport {
       `Invalid maxCommits '${String(options.maxCommits)}'. Expected integer between ${MIN_MAX_COMMITS} and ${MAX_MAX_COMMITS}.`,
     );
   }
+  const since = normalizeGitLogFilter(options.since, "--since");
+  const author = normalizeGitLogFilter(options.author, "--author");
 
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
@@ -78,6 +92,8 @@ export function scanGitHistory(options: HistoryScanOptions = {}): ScanReport {
     "--unified=0",
     "-n",
     String(maxCommits),
+    ...(since ? [`--since=${since}`] : []),
+    ...(author ? [`--author=${author}`] : []),
     ...(options.range ? [options.range] : []),
   ];
   const logOutput = normalizeGitLogOutput(cwd, args);

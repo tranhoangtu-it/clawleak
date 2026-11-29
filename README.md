@@ -34,8 +34,8 @@ Standard secret scanners focus on git blobs and raw text regexes. They do **not*
 ## Key Features
 
 - **Zero Runtime Dependencies & 100% Offline** — zero network requests, single compact Node bundle, secrets strictly masked (`sk-ant****9a2f`) in every report.
-- **75 Built-In Detectors + Custom Team Rules** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Cohere, Mistral AI, Deepgram, ElevenLabs, Voyage AI, LangSmith, Weights & Biases, HubSpot, Airtable, ClickUp, Asana, Twilio, Mailgun, LaunchDarkly, Square, PlanetScale, Neon, Fly.io, DigitalOcean, Azure Storage, Vercel, Resend, Databricks, Sentry, Shopify, Pulumi, Grafana, Algolia, Postmark, CircleCI, Figma, Notion, Buildkite, Tailscale, Honeycomb, Okta, New Relic, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks, extensible via `clawleak init --with-rules` / `.clawleak.rules.json` / `--rules <file>`, and filterable via `clawleak rules --category <cat> --severity <lvl> -q <query> --stats`.
-- **Git Diff & Commit History Scanners (`--diff <ref>`, `clawleak history`)** — audit PR diffs (`--diff origin/main`) or historical `git log -p` commits (catching secrets committed and later deleted) with `--max-commits`, `.clawleakignore`, baseline suppression, JSON, SARIF, and `--fail-on`.
+- **80 Built-In Detectors + Custom Team Rules** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Cohere, Mistral AI, Deepgram, ElevenLabs, Voyage AI, Cerebras, Sourcegraph, LangSmith, Weights & Biases, HubSpot, Airtable, ClickUp, Asana, Twilio, Mailgun, LaunchDarkly, Square, SonarQube, Mapbox, age encryption keys, PlanetScale, Neon, Fly.io, DigitalOcean, Azure Storage, Vercel, Resend, Databricks, Sentry, Shopify, Pulumi, Grafana, Algolia, Postmark, CircleCI, Figma, Notion, Buildkite, Tailscale, Honeycomb, Okta, New Relic, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks, extensible via `clawleak init --with-rules` / `.clawleak.rules.json` / `--rules <file>`, and filterable via `clawleak rules --category <cat> --severity <lvl> -q <query> --stats`.
+- **Git Diff & Commit History Scanners (`--diff <ref>`, `clawleak history`)** — audit PR diffs (`--diff origin/main`) or historical `git log -p` commits (catching secrets committed and later deleted) with `--max-commits`, `--since`, `--author`, `.clawleakignore`, baseline suppression, JSON, SARIF, and `--fail-on`.
 - **Baseline Snapshots (`--write-baseline` / `--baseline`)** — freeze audited fingerprints in `.clawleak-baseline.json` so CI only fails on newly introduced leaks while keeping full audit visibility via `--no-baseline`.
 - **Lossless JSON & JSONL Redaction (`clawleak clean`)** — dry-run by default; `--write` scrubs leaked substrings into `[REDACTED:<PROVIDER>]` at AST level and validates every modified JSON object and JSONL line via `JSON.parse` before atomic replacement with `.clawleak.bak` backups.
 - **Environment & Guard Doctor (`clawleak doctor`)** — verifies `.gitignore` coverage, Git `pre-commit` and Claude `PreToolUse` hooks, tracked secret files, and local credential permissions (`chmod 600`), with `--fail-on warning|error` and `--json`.
@@ -62,7 +62,7 @@ npx clawleak scan --source cursor,claude-code,dotenv
 npx clawleak scan --diff origin/main --fail-on high
 
 # Audit past git commits for secrets that were later deleted
-npx clawleak history --max-commits 100 --fail-on high
+npx clawleak history --max-commits 100 --since "30 days ago" --fail-on high
 
 # CI / GitHub Code Scanning output
 npx clawleak scan --repo-only --fail-on high --format sarif -o clawleak.sarif
@@ -101,7 +101,7 @@ Claude Code adds an entry in `.claude/settings.json` running `clawleak guard che
 flowchart LR
   A["AI Agent Stores (~/.claude, ~/.codex, ~/.gemini, MCP, Aider)"] --> B["Discovery & Git Hygiene Auditor"]
   C["Workspace & Staged Files"] --> B
-  B --> D["75 Precision Detectors + Entropy & Placeholder Filter"]
+  B --> D["80 Precision Detectors + Entropy & Placeholder Filter"]
   D --> E["Masked Reports (Text / JSON / SARIF 2.1.0 / Markdown / JUnit / Badge)"]
   D --> F["Lossless AST Clean (JSON / JSONL -> JSON.parse verified)"]
   G["Claude PreToolUse & Git pre-commit Hooks"] --> D
@@ -133,7 +133,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tranhoangtu-it/clawleak@v1.9.0
+      - uses: tranhoangtu-it/clawleak@v1.10.0
         with:
           target: "."
           fail-on: "high"

@@ -16,7 +16,7 @@ import {
   type Severity,
 } from "./types.js";
 
-export const TOOL_VERSION = "1.9.0";
+export const TOOL_VERSION = "1.10.0";
 const DEFAULT_MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024;
 const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
 

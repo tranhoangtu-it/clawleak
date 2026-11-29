@@ -109,6 +109,8 @@ function helpText(): string {
     "      --staged              Scan Git staged files plus repo agent configs",
     "      --diff <ref>          Scan files added/modified relative to git ref (e.g. origin/main)",
     "      --max-commits <n>     Max commits to scan in 'history' mode (default: 50, 1..5000)",
+    "      --since <when>        Filter 'history' commits newer than date/duration (e.g. '7 days ago')",
+    "      --author <pattern>    Filter 'history' commits by author name or email pattern",
     "      --category <cat>      Filter 'rules' by category (ai-llm|cloud-vcs|infra-auth|agent-config)",
     "      --severity <lvl>      Filter 'rules' by severity (critical|high|medium|low)",
     "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
@@ -191,6 +193,8 @@ interface ParsedCli {
   repoOnly: boolean;
   staged: boolean;
   diffRef?: string;
+  since?: string;
+  author?: string;
   maxCommits?: number;
   ruleCategory?: RuleCategory;
   ruleSeverity?: Severity;
@@ -331,6 +335,12 @@ function parseArgs(argv: string[]): ParsedCli {
       i++;
     } else if (arg === "--max-commits") {
       parsed.maxCommits = parseMaxCommits(readNextArg(argv, i, arg), arg);
+      i++;
+    } else if (arg === "--since") {
+      parsed.since = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "--author") {
+      parsed.author = readNextArg(argv, i, arg);
       i++;
     } else if (arg === "--category") {
       parsed.ruleCategory = parseRuleCategory(readNextArg(argv, i, arg), arg);
@@ -647,6 +657,8 @@ async function main(): Promise<void> {
     const report = scanGitHistory({
       cwd: cli.cwd,
       range: cli.positionals[0],
+      since: cli.since,
+      author: cli.author,
       maxCommits: cli.maxCommits,
       sources: cli.sources.length > 0 ? cli.sources : undefined,
       ignoreRules: cli.ignoreRules,

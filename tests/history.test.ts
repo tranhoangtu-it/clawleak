@@ -15,19 +15,16 @@ function makeTempRepo(): string {
   return dir;
 }
 
-function gitCommit(cwd: string, msg: string): void {
+function gitCommit(
+  cwd: string,
+  msg: string,
+  authorName = "Tran Hoang Tu",
+  authorEmail = "tranhoangtu.it@gmail.com",
+): void {
   execFileSync("git", ["add", "-f", "-A"], { cwd, stdio: "ignore" });
   execFileSync(
     "git",
-    [
-      "-c",
-      "user.name=Tran Hoang Tu",
-      "-c",
-      "user.email=tranhoangtu.it@gmail.com",
-      "commit",
-      "-m",
-      msg,
-    ],
+    ["-c", `user.name=${authorName}`, "-c", `user.email=${authorEmail}`, "commit", "-m", msg],
     { cwd, stdio: "ignore" },
   );
 }
@@ -82,5 +79,48 @@ describe("v1.3.0 git commit history scanner", () => {
     expect(clean.findings).toHaveLength(0);
     expect(clean.filesScanned).toBe(0);
     expect(() => scanGitHistory({ cwd: emptyRepo, maxCommits: 0 })).toThrow(/maxCommits/);
+    expect(() => scanGitHistory({ cwd: emptyRepo, since: "   " })).toThrow(/--since/);
+    expect(() => scanGitHistory({ cwd: emptyRepo, author: "bad\nauthor" })).toThrow(/--author/);
+  });
+
+  it("filters commit history by --author and --since across commits", () => {
+    const repo = makeTempRepo();
+    const aliceKey = ["sgp", "a1b2c3d4e5f60718", "0123456789abcdef0123456789abcdef01234567"].join(
+      "_",
+    );
+    const bobKey = ["csk", "MockCerebrasKeyValue0123456789AbCdEfGhIjKlMnOpQr"].join("-");
+
+    fs.writeFileSync(path.join(repo, ".env"), `SOURCEGRAPH_TOKEN=${aliceKey}\n`);
+    gitCommit(repo, "alice adds sourcegraph token", "Alice Dev", "alice@example.com");
+
+    fs.writeFileSync(path.join(repo, ".env"), `CEREBRAS_API_KEY=${bobKey}\n`);
+    gitCommit(repo, "tu adds cerebras key", "Tran Hoang Tu", "tranhoangtu.it@gmail.com");
+
+    const aliceOnly = scanGitHistory({
+      cwd: repo,
+      author: "alice@example.com",
+      since: "7 days ago",
+      noBaseline: true,
+    });
+    expect(aliceOnly.findings.map((f) => f.id)).toEqual(["sourcegraph-access-token"]);
+
+    const cliFiltered = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "history",
+        "--cwd",
+        repo,
+        "--author",
+        "tranhoangtu.it@gmail.com",
+        "--since",
+        "7 days ago",
+        "--json",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(cliFiltered.status).toBe(0);
+    const parsed = JSON.parse(cliFiltered.stdout) as { findings: Array<{ id: string }> };
+    expect(parsed.findings.map((f) => f.id)).toEqual(["cerebras-api-key"]);
   });
 });
