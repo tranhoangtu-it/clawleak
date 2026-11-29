@@ -34,7 +34,8 @@ Standard secret scanners focus on git blobs and raw text regexes. They do **not*
 ## Key Features
 
 - **Zero Runtime Dependencies & 100% Offline** — zero network requests, single compact Node bundle, secrets strictly masked (`sk-ant****9a2f`) in every report.
-- **34 Built-In Detectors + Custom Team Rules** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks, extensible via `.clawleak.rules.json` or `--rules <file>`.
+- **40 Built-In Detectors + Custom Team Rules** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Vercel, Resend, Databricks, Sentry, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks, extensible via `.clawleak.rules.json` or `--rules <file>`.
+- **Baseline Snapshots (`--write-baseline` / `--baseline`)** — freeze audited fingerprints in `.clawleak-baseline.json` so CI only fails on newly introduced leaks while keeping full audit visibility via `--no-baseline`.
 - **Lossless JSON & JSONL Redaction (`clawleak clean`)** — dry-run by default; `--write` scrubs leaked substrings into `[REDACTED:<PROVIDER>]` at AST level and validates every modified JSON object and JSONL line via `JSON.parse` before atomic replacement with `.clawleak.bak` backups.
 - **Environment & Guard Doctor (`clawleak doctor`)** — verifies `.gitignore` coverage, Git `pre-commit` and Claude `PreToolUse` hooks, tracked secret files, and local credential permissions (`chmod 600`), with `--fail-on warning|error` and `--json`.
 - **Real-Time Leak Prevention (`clawleak guard`)** — installs a **Claude Code `PreToolUse` hook** (blocks inline credentials and `cat .env` / `Read ~/.aws/credentials` before they enter session history), a **Git `pre-commit` hook**, and `.gitignore` hardening in one command.
@@ -119,7 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tranhoangtu-it/clawleak@v1.1.0
+      - uses: tranhoangtu-it/clawleak@v1.2.0
         with:
           target: "."
           fail-on: "high"

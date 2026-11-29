@@ -86,6 +86,8 @@ export interface ScanOptions {
   ignoreRules?: string[];
   rulesFile?: string;
   customRules?: SecretRule[];
+  baselineFile?: string;
+  noBaseline?: boolean;
   minSeverity?: Severity;
   maxFileSizeBytes?: number;
 }
@@ -100,6 +102,7 @@ export interface ScanReport {
   countsBySeverity: Record<Severity, number>;
   countsBySource: Partial<Record<AgentSource, number>>;
   gitIssues: GitExposureIssue[];
+  baselineSuppressed?: number;
   hygiene: HygieneScore;
 }
 

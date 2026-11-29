@@ -47,14 +47,20 @@ const FIXTURES = {
   vault: ["hvs", "MockUnitTestVaultToken01234567"].join("."),
   postman: ["PMAK", "0123456789abcdef01234567", "0123456789abcdef0123456789abcdef01"].join("-"),
   cfTok: "MockCloudflareToken0123456789abcdefghijk",
+  fireworks: ["fw", "MockFireworksSecretKey0123456789"].join("_"),
+  tavily: ["tvly", "dev", "MockTavilyAgentSearch0123456789Ab"].join("-"),
+  resend: ["re", "MockResendEmailSecretKey0123456789"].join("_"),
+  vercel: "MockVercelTokenValue9876",
+  databricks: ["dapi", "0123456789abcdef0123456789abcdef", "-2"].join(""),
+  sentry: ["sntryu", "0123456789abcdef".repeat(4)].join("_"),
   jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
   pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 34 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(34);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(34);
+  it("exports 40 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(40);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(40);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -194,6 +200,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ["perplexity-api-key", FIXTURES.pplx],
     ["replicate-api-token", FIXTURES.replicate],
     ["xai-api-key", FIXTURES.xai],
+    ["fireworks-api-key", FIXTURES.fireworks],
+    ["tavily-api-key", FIXTURES.tavily],
+    ["resend-api-key", FIXTURES.resend],
+    ["databricks-pat", FIXTURES.databricks],
+    ["sentry-auth-token", FIXTURES.sentry],
   ])("independently matches %s with zero plaintext leak in preview", (expectedId, token) => {
     const res = scanText(`TOKEN=${token}`, { file: "a.txt", source: "git-repo" });
     expect(res.some((r) => r.id === expectedId)).toBe(true);

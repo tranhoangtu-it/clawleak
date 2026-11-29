@@ -1,3 +1,11 @@
+export {
+  type BaselineEntry,
+  type BaselineFile,
+  DEFAULT_BASELINE_FILENAME,
+  filterFindingsByBaseline,
+  loadBaseline,
+  writeBaseline,
+} from "./baseline.js";
 export { cleanFiles, redactContent } from "./clean.js";
 export {
   auditGitHygiene,

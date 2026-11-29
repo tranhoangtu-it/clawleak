@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { filterFindingsByBaseline, loadBaseline } from "./baseline.js";
 import { auditGitHygiene, classifyPathSource, discoverScanTargets } from "./discovery.js";
 import { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";
 import { BUILTIN_RULES } from "./rules.js";
@@ -15,7 +16,7 @@ import {
   type Severity,
 } from "./types.js";
 
-export const TOOL_VERSION = "1.1.0";
+export const TOOL_VERSION = "1.2.0";
 const DEFAULT_MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024;
 const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
 
@@ -438,7 +439,13 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
     allFindings.push(...findings);
   }
 
-  allFindings.sort((a, b) => {
+  const baseline = options.noBaseline ? null : loadBaseline(cwd, options.baselineFile);
+  const { kept: filteredFindings, suppressed: baselineSuppressed } = filterFindingsByBaseline(
+    allFindings,
+    baseline,
+  );
+
+  filteredFindings.sort((a, b) => {
     const sevDiff = SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity];
     if (sevDiff !== 0) {
       return sevDiff;
@@ -454,13 +461,13 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
     low: 0,
   };
   const countsBySource: Partial<Record<AgentSource, number>> = {};
-  for (const f of allFindings) {
+  for (const f of filteredFindings) {
     countsBySeverity[f.severity]++;
     countsBySource[f.source] = (countsBySource[f.source] ?? 0) + 1;
   }
 
   const gitIssues = options.targets && options.targets.length > 0 ? [] : auditGitHygiene(cwd);
-  const hygiene = computeHygieneScore(allFindings, gitIssues);
+  const hygiene = computeHygieneScore(filteredFindings, gitIssues);
 
   return {
     version: TOOL_VERSION,
@@ -470,10 +477,11 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
     discoveredStores: [...countsByStore.entries()]
       .map(([source, count]) => ({ source, count }))
       .sort((a, b) => b.count - a.count),
-    findings: allFindings,
+    findings: filteredFindings,
     countsBySeverity,
     countsBySource,
     gitIssues,
+    ...(baselineSuppressed > 0 ? { baselineSuppressed } : {}),
     hygiene,
   };
 }

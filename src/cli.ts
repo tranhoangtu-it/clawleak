@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { writeBaseline } from "./baseline.js";
 import { cleanFiles } from "./clean.js";
 import { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 import { evaluateHookPayload, installGuards } from "./guard.js";
@@ -61,6 +62,9 @@ function helpText(): string {
     "      --repo-only           Audit workspace files only (skip ~/.claude, ~/.codex, ~/.gemini)",
     "      --staged              Scan Git staged files plus repo agent configs",
     "      --rules <file>        Load custom regex rules JSON (default: .clawleak.rules.json)",
+    "      --baseline <file>     Suppress known findings in baseline JSON (.clawleak-baseline.json)",
+    "      --write-baseline <f>  Save current findings snapshot into a baseline JSON file",
+    "      --no-baseline         Ignore .clawleak-baseline.json auto-loading during scan",
     "      --min-severity <lvl>  Filter findings >= critical|high|medium|low",
     "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
@@ -128,6 +132,9 @@ interface ParsedCli {
   commandPrefix?: string;
   output?: string;
   rulesFile?: string;
+  baselineFile?: string;
+  writeBaselineFile?: string;
+  noBaseline: boolean;
   minSeverity?: Severity;
   failOnRaw?: string;
   ignoreRules: string[];
@@ -150,6 +157,7 @@ function parseArgs(argv: string[]): ParsedCli {
     gitHook: true,
     claudeHook: true,
     gitignore: true,
+    noBaseline: false,
     ignoreRules: [],
   };
 
@@ -197,6 +205,14 @@ function parseArgs(argv: string[]): ParsedCli {
     } else if (arg === "--rules") {
       parsed.rulesFile = readNextArg(argv, i, arg);
       i++;
+    } else if (arg === "--baseline") {
+      parsed.baselineFile = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "--write-baseline") {
+      parsed.writeBaselineFile = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "--no-baseline") {
+      parsed.noBaseline = true;
     } else if (arg === "--min-severity") {
       parsed.minSeverity = parseSeverity(readNextArg(argv, i, arg), arg);
       i++;
@@ -306,6 +322,8 @@ async function main(): Promise<void> {
       agentsOnly: cli.agentsOnly,
       repoOnly: cli.repoOnly,
       rulesFile: cli.rulesFile,
+      baselineFile: cli.baselineFile,
+      noBaseline: cli.noBaseline,
       ignoreRules: cli.ignoreRules,
     });
     if (cli.json) {
@@ -404,8 +422,17 @@ async function main(): Promise<void> {
     ignoreRules: cli.ignoreRules,
     rulesFile: cli.rulesFile,
     customRules,
+    baselineFile: cli.writeBaselineFile ? undefined : cli.baselineFile,
+    noBaseline: Boolean(cli.noBaseline || cli.writeBaselineFile),
     minSeverity: cli.minSeverity,
   });
+
+  if (cli.writeBaselineFile) {
+    const saved = writeBaseline(cwd, report, cli.writeBaselineFile);
+    if (!cli.json && !cli.sarif && !cli.markdown && !cli.output) {
+      process.stderr.write(`Saved baseline to ${saved.path} (${saved.count} entry/entries).\n`);
+    }
+  }
 
   if (cli.sarif) {
     writeOutput(formatSarifReport(report, customRules), cli.output);

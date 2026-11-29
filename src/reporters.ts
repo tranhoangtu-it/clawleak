@@ -57,6 +57,9 @@ export function formatTextReport(report: ScanReport, color = false): string {
     const stores = report.discoveredStores.map((s) => `${s.source}(${s.count})`).join(", ");
     lines.push(`Stores audited: ${stores}`);
   }
+  if (report.baselineSuppressed && report.baselineSuppressed > 0) {
+    lines.push(`Baseline suppressed: ${report.baselineSuppressed} known finding(s)`);
+  }
 
   lines.push("");
 
@@ -186,6 +189,9 @@ export function formatMarkdownReport(report: ScanReport): string {
     `- **Hygiene Score:** \`${report.hygiene.score}/100\` (**Grade ${report.hygiene.grade}**)`,
     `- **Files Scanned:** \`${report.filesScanned}\` (Skipped: \`${report.filesSkipped}\`)`,
     `- **Findings:** \`${report.findings.length}\` (\`${report.countsBySeverity.critical}\` critical, \`${report.countsBySeverity.high}\` high, \`${report.countsBySeverity.medium}\` medium)`,
+    ...(report.baselineSuppressed && report.baselineSuppressed > 0
+      ? [`- **Baseline Suppressed:** \`${report.baselineSuppressed}\``]
+      : []),
     "",
   ];
 
