@@ -12,9 +12,15 @@ import {
   formatSarifReport,
   formatTextReport,
 } from "./reporters.js";
-import { BUILTIN_RULES } from "./rules.js";
+import { BUILTIN_RULES, VALID_RULE_CATEGORIES, filterRules } from "./rules.js";
 import { TOOL_VERSION, loadCustomRules, scanWorkspace } from "./scanner.js";
-import { SEVERITY_RANK, type ScanReport, type SecretRule, type Severity } from "./types.js";
+import {
+  type RuleCategory,
+  SEVERITY_RANK,
+  type ScanReport,
+  type SecretRule,
+  type Severity,
+} from "./types.js";
 
 const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
 
@@ -36,6 +42,15 @@ function parseMaxCommits(val: string | undefined, flagName: string): number {
     throw new Error(`Invalid value '${val}' for ${flagName}. Expected integer 1..5000.`);
   }
   return n;
+}
+
+function parseRuleCategory(val: string | undefined, flagName: string): RuleCategory {
+  if (!val || !VALID_RULE_CATEGORIES.has(val as RuleCategory)) {
+    throw new Error(
+      `Invalid value '${val ?? ""}' for ${flagName}. Expected ai-llm|cloud-vcs|infra-auth|agent-config.`,
+    );
+  }
+  return val as RuleCategory;
 }
 
 function parseDoctorThreshold(val: string | undefined, flagName: string): "warning" | "error" {
@@ -64,7 +79,7 @@ function helpText(): string {
     "  clawleak guard install [options]         Harden .gitignore + Git & Claude Code hooks",
     "  clawleak guard check-stdin               Evaluate Claude Code hook stdin payload",
     "  clawleak doctor [options]                Audit hooks, .gitignore hygiene & key permissions",
-    "  clawleak rules [--json]                  List secret detection rules (built-in + custom)",
+    "  clawleak rules [--category c] [-q s]     List secret detection rules (built-in + custom)",
     "  clawleak badge [--json]                  Output shields.io hygiene score badge",
     "",
     "Scan & Output Options:",
@@ -74,7 +89,10 @@ function helpText(): string {
     "      --agents-only         Audit AI agent stores only (skip general repo source files)",
     "      --repo-only           Audit workspace files only (skip ~/.claude, ~/.codex, ~/.gemini)",
     "      --staged              Scan Git staged files plus repo agent configs",
+    "      --diff <ref>          Scan files added/modified relative to git ref (e.g. origin/main)",
     "      --max-commits <n>     Max commits to scan in 'history' mode (default: 50, 1..5000)",
+    "      --category <cat>      Filter 'rules' by category (ai-llm|cloud-vcs|infra-auth|agent-config)",
+    "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
     "      --rules <file>        Load custom regex rules JSON (default: .clawleak.rules.json)",
     "      --baseline <file>     Suppress known findings in baseline JSON (.clawleak-baseline.json)",
     "      --write-baseline <f>  Save current findings snapshot into a baseline JSON file",
@@ -143,7 +161,10 @@ interface ParsedCli {
   agentsOnly: boolean;
   repoOnly: boolean;
   staged: boolean;
+  diffRef?: string;
   maxCommits?: number;
+  ruleCategory?: RuleCategory;
+  ruleQuery?: string;
   json: boolean;
   sarif: boolean;
   markdown: boolean;
@@ -256,8 +277,17 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.repoOnly = true;
     } else if (arg === "--staged") {
       parsed.staged = true;
+    } else if (arg === "--diff") {
+      parsed.diffRef = readNextArg(argv, i, arg);
+      i++;
     } else if (arg === "--max-commits") {
       parsed.maxCommits = parseMaxCommits(readNextArg(argv, i, arg), arg);
+      i++;
+    } else if (arg === "--category") {
+      parsed.ruleCategory = parseRuleCategory(readNextArg(argv, i, arg), arg);
+      i++;
+    } else if (arg === "-q" || arg === "--search") {
+      parsed.ruleQuery = readNextArg(argv, i, arg);
       i++;
     } else if (arg === "--json") {
       parsed.json = true;
@@ -353,7 +383,10 @@ async function main(): Promise<void> {
   if (cli.command === "rules") {
     const cwd = path.resolve(cli.cwd ?? process.cwd());
     const customRules = loadCustomRules(cwd, cli.rulesFile);
-    const allRules = [...BUILTIN_RULES, ...customRules];
+    const allRules = filterRules([...BUILTIN_RULES, ...customRules], {
+      category: cli.ruleCategory,
+      query: cli.ruleQuery,
+    });
     if (cli.json) {
       const payload = allRules.map((r) => ({
         id: r.id,
@@ -502,6 +535,7 @@ async function main(): Promise<void> {
     agentsOnly: cli.agentsOnly,
     repoOnly: cli.repoOnly,
     staged: cli.staged,
+    diffRef: cli.diffRef,
     ignoreRules: cli.ignoreRules,
     rulesFile: cli.rulesFile,
     customRules,

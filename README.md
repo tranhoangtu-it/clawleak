@@ -34,8 +34,8 @@ Standard secret scanners focus on git blobs and raw text regexes. They do **not*
 ## Key Features
 
 - **Zero Runtime Dependencies & 100% Offline** — zero network requests, single compact Node bundle, secrets strictly masked (`sk-ant****9a2f`) in every report.
-- **45 Built-In Detectors + Custom Team Rules** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Cohere, Mistral AI, Deepgram, Vercel, Resend, Databricks, Sentry, PlanetScale, Neon, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks, extensible via `.clawleak.rules.json` or `--rules <file>`.
-- **Git Commit History Scanner (`clawleak history`)** — scans historical `git log -p` diffs (catching keys committed and later deleted in older commits) with `--max-commits`, revision ranges, `.clawleakignore`, baseline suppression, JSON, SARIF, and `--fail-on`.
+- **50 Built-In Detectors + Custom Team Rules** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Cohere, Mistral AI, Deepgram, Vercel, Resend, Databricks, Sentry, PlanetScale, Neon, Fly.io, DigitalOcean, Azure Storage, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks, extensible via `.clawleak.rules.json` or `--rules <file>`, and filterable via `clawleak rules --category <cat> -q <query>`.
+- **Git Diff & Commit History Scanners (`--diff <ref>`, `clawleak history`)** — audit PR diffs (`--diff origin/main`) or historical `git log -p` commits (catching secrets committed and later deleted) with `--max-commits`, `.clawleakignore`, baseline suppression, JSON, SARIF, and `--fail-on`.
 - **Baseline Snapshots (`--write-baseline` / `--baseline`)** — freeze audited fingerprints in `.clawleak-baseline.json` so CI only fails on newly introduced leaks while keeping full audit visibility via `--no-baseline`.
 - **Lossless JSON & JSONL Redaction (`clawleak clean`)** — dry-run by default; `--write` scrubs leaked substrings into `[REDACTED:<PROVIDER>]` at AST level and validates every modified JSON object and JSONL line via `JSON.parse` before atomic replacement with `.clawleak.bak` backups.
 - **Environment & Guard Doctor (`clawleak doctor`)** — verifies `.gitignore` coverage, Git `pre-commit` and Claude `PreToolUse` hooks, tracked secret files, and local credential permissions (`chmod 600`), with `--fail-on warning|error` and `--json`.
@@ -54,6 +54,9 @@ npx clawleak
 
 # Audit AI agent stores only (skip source files)
 npx clawleak scan --agents-only
+
+# Audit only files changed relative to a git base ref (ideal for PR CI)
+npx clawleak scan --diff origin/main --fail-on high
 
 # Audit past git commits for secrets that were later deleted
 npx clawleak history --max-commits 100 --fail-on high
@@ -92,7 +95,7 @@ Claude Code adds an entry in `.claude/settings.json` running `clawleak guard che
 flowchart LR
   A["AI Agent Stores (~/.claude, ~/.codex, ~/.gemini, MCP, Aider)"] --> B["Discovery & Git Hygiene Auditor"]
   C["Workspace & Staged Files"] --> B
-  B --> D["45 Precision Detectors + Entropy & Placeholder Filter"]
+  B --> D["50 Precision Detectors + Entropy & Placeholder Filter"]
   D --> E["Masked Reports (Text / JSON / SARIF 2.1.0 / Markdown / Badge)"]
   D --> F["Lossless AST Clean (JSON / JSONL -> JSON.parse verified)"]
   G["Claude PreToolUse & Git pre-commit Hooks"] --> D
@@ -124,7 +127,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tranhoangtu-it/clawleak@v1.3.0
+      - uses: tranhoangtu-it/clawleak@v1.4.0
         with:
           target: "."
           fail-on: "high"

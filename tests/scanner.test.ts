@@ -170,7 +170,7 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     };
     expect(sarif.version).toBe("2.1.0");
     expect(sarif.runs[0]?.tool.driver.name).toBe("clawleak");
-    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(45);
+    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(50);
     expect(sarif.runs[0]?.results[0]?.ruleId).toBe("github-pat");
 
     const md = formatMarkdownReport(report);
@@ -256,6 +256,24 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     const stagedReport = scanWorkspace({ cwd, homeDir, staged: true });
     expect(stagedReport.findings.some((f) => f.file.includes("staged.ts"))).toBe(true);
     expect(stagedReport.findings.some((f) => f.file.includes("unstaged.ts"))).toBe(false);
+  });
+
+  it("scans only added/modified files relative to diffRef and rejects invalid refs", () => {
+    const { cwd, homeDir } = makeSandbox();
+    initIsolatedGitRepo(cwd);
+
+    fs.writeFileSync(path.join(cwd, "base-unchanged.ts"), `const k1 = "${SYNTH_ANTHROPIC}";\n`);
+    execFileSync("git", ["add", "-A"], { cwd, stdio: "ignore" });
+    execFileSync("git", ["commit", "-m", "base"], { cwd, stdio: "ignore" });
+
+    fs.writeFileSync(path.join(cwd, "pr-changed.ts"), `const k2 = "${SYNTH_GH}";\n`);
+    execFileSync("git", ["add", "-A"], { cwd, stdio: "ignore" });
+    execFileSync("git", ["commit", "-m", "pr change"], { cwd, stdio: "ignore" });
+
+    const diffReport = scanWorkspace({ cwd, homeDir, diffRef: "HEAD~1" });
+    expect(diffReport.findings.map((f) => f.relPath)).toEqual(["pr-changed.ts"]);
+    expect(diffReport.findings.some((f) => f.relPath === "base-unchanged.ts")).toBe(false);
+    expect(() => scanWorkspace({ cwd, homeDir, diffRef: "nonexistent-ref-999" })).toThrow(/diff/);
   });
 
   it("computes hygiene grades from A+ down to F cleanly", () => {

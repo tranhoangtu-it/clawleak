@@ -24,7 +24,7 @@ export {
   formatSarifReport,
   formatTextReport,
 } from "./reporters.js";
-export { BUILTIN_RULES } from "./rules.js";
+export { BUILTIN_RULES, filterRules, VALID_RULE_CATEGORIES } from "./rules.js";
 export {
   collectLineMatches,
   computeHygieneScore,
@@ -51,6 +51,7 @@ export {
   type HistoryScanOptions,
   type HookEvaluation,
   type HygieneScore,
+  type RuleCategory,
   type ScanOptions,
   type ScanReport,
   type ScanTarget,

@@ -1,4 +1,31 @@
-import type { AgentSource, SecretRule } from "./types.js";
+import type { AgentSource, RuleCategory, SecretRule } from "./types.js";
+
+export const VALID_RULE_CATEGORIES: ReadonlySet<RuleCategory> = new Set([
+  "ai-llm",
+  "cloud-vcs",
+  "infra-auth",
+  "agent-config",
+]);
+
+export function filterRules(
+  rules: SecretRule[],
+  options: { category?: RuleCategory; query?: string } = {},
+): SecretRule[] {
+  const query = options.query?.trim().toLowerCase();
+  return rules.filter((r) => {
+    if (options.category && r.category !== options.category) {
+      return false;
+    }
+    if (query) {
+      const hay =
+        `${r.id} ${r.name} ${r.provider} ${r.category} ${r.description} ${r.redactionTag}`.toLowerCase();
+      if (!hay.includes(query)) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
 
 const MCP_OR_ENV_SOURCES = new Set<AgentSource>([
   "cursor",
@@ -397,6 +424,57 @@ export const BUILTIN_RULES: SecretRule[] = [
     description: "Supabase personal access token (sbp_*).",
     pattern: /\bsbp_[a-f0-9]{40}\b/g,
     redactionTag: "SUPABASE_TOKEN",
+  },
+  {
+    id: "supabase-secret-key",
+    name: "Supabase Project Secret Key",
+    provider: "Supabase",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "Supabase elevated project secret key (sb_secret_*).",
+    pattern: /\bsb_secret_[A-Za-z0-9_-]{24,}\b/g,
+    redactionTag: "SUPABASE_SECRET_KEY",
+  },
+  {
+    id: "flyio-api-token",
+    name: "Fly.io API Deploy Token",
+    provider: "Fly.io",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "Fly.io organization or FlyV1 deploy token (fo1_* / FlyV1 ...).",
+    pattern: /\b(?:fo1_[A-Za-z0-9_-]{32,}|FlyV1\s+[A-Za-z0-9+/=._-]{40,})\b/g,
+    redactionTag: "FLYIO_API_TOKEN",
+  },
+  {
+    id: "linear-webhook-secret",
+    name: "Linear Webhook Signing Secret",
+    provider: "Linear",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Linear webhook HMAC signing secret (lin_wh_*).",
+    pattern: /\blin_wh_[A-Za-z0-9]{32,}\b/g,
+    redactionTag: "LINEAR_WEBHOOK_SECRET",
+  },
+  {
+    id: "digitalocean-pat",
+    name: "DigitalOcean Personal Access Token",
+    provider: "DigitalOcean",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "DigitalOcean API personal access token (dop_v1_*).",
+    pattern: /\bdop_v1_[a-f0-9]{64}\b/g,
+    redactionTag: "DIGITALOCEAN_PAT",
+  },
+  {
+    id: "azure-storage-conn-str",
+    name: "Azure Storage Connection String Key",
+    provider: "Azure",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "Azure Storage AccountKey embedded in connection string.",
+    pattern: /DefaultEndpointsProtocol=https?;[^\r\n]*?AccountKey=([A-Za-z0-9+/=]{40,})/g,
+    captureGroup: 1,
+    redactionTag: "AZURE_STORAGE_KEY",
   },
   {
     id: "linear-api-key",

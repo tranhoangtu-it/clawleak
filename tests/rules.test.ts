@@ -6,7 +6,7 @@ import {
   secretFingerprint,
   shannonEntropy,
 } from "../src/index.js";
-import { BUILTIN_RULES } from "../src/rules.js";
+import { BUILTIN_RULES, filterRules } from "../src/rules.js";
 
 // Assemble synthetic values dynamically so push-protection scanners never confuse fixtures with live keys.
 const FIXTURES = {
@@ -58,14 +58,25 @@ const FIXTURES = {
   deepgram: `${"0123456789abcdef".repeat(2)}01234567`,
   planetscale: ["pscale", "pw", "MockPlanetScaleDbPass0123456789abcdef"].join("_"),
   neon: ["napi", "MockNeonPostgresApiKey0123456789abcdef0123456789AbCd"].join("_"),
+  supabaseSecret: ["sb", "secret", "MockSupabaseSecretKey0123456789AbCdEf"].join("_"),
+  flyio: ["fo1", "MockFlyIoDeployToken0123456789AbCdEfGh"].join("_"),
+  linearWh: ["lin", "wh", "MockLinearWebhookSecret0123456789AbCd"].join("_"),
+  doPat: ["dop", "v1", "0123456789abcdef".repeat(4)].join("_"),
+  azureStorage: [
+    "DefaultEndpointsProtocol=https;AccountName=demo;",
+    "AccountKey=",
+    "MockAzureStorageKey",
+    "0123456789ABCDEFGHIJK==",
+    ";EndpointSuffix=core.windows.net",
+  ].join(""),
   jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
   pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 45 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(45);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(45);
+  it("exports 50 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(50);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(50);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -212,10 +223,24 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ["sentry-auth-token", FIXTURES.sentry],
     ["planetscale-password", FIXTURES.planetscale],
     ["neon-api-key", FIXTURES.neon],
+    ["supabase-secret-key", FIXTURES.supabaseSecret],
+    ["flyio-api-token", FIXTURES.flyio],
+    ["linear-webhook-secret", FIXTURES.linearWh],
+    ["digitalocean-pat", FIXTURES.doPat],
+    ["azure-storage-conn-str", FIXTURES.azureStorage],
   ])("independently matches %s with zero plaintext leak in preview", (expectedId, token) => {
     const res = scanText(`TOKEN=${token}`, { file: "a.txt", source: "git-repo" });
     expect(res.some((r) => r.id === expectedId)).toBe(true);
     expect(JSON.stringify(res)).not.toContain(token);
+  });
+
+  it("filters BUILTIN_RULES by category and search keyword", () => {
+    const aiRules = filterRules(BUILTIN_RULES, { category: "ai-llm" });
+    expect(aiRules.length).toBeGreaterThanOrEqual(10);
+    expect(aiRules.every((r) => r.category === "ai-llm")).toBe(true);
+
+    const doMatch = filterRules(BUILTIN_RULES, { category: "cloud-vcs", query: "digitalocean" });
+    expect(doMatch.map((r) => r.id)).toEqual(["digitalocean-pat"]);
   });
 
   it("matches env-paired Cohere, Mistral AI, and Deepgram keys cleanly", () => {

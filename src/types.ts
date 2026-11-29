@@ -1,4 +1,5 @@
 export type Severity = "critical" | "high" | "medium" | "low";
+export type RuleCategory = "ai-llm" | "cloud-vcs" | "infra-auth" | "agent-config";
 
 export const SEVERITY_RANK: Record<Severity, number> = {
   critical: 4,
@@ -28,7 +29,7 @@ export interface SecretRule {
   name: string;
   provider: string;
   severity: Severity;
-  category: "ai-llm" | "cloud-vcs" | "infra-auth" | "agent-config";
+  category: RuleCategory;
   description: string;
   pattern: RegExp;
   captureGroup?: number;
@@ -83,6 +84,7 @@ export interface ScanOptions {
   agentsOnly?: boolean;
   repoOnly?: boolean;
   staged?: boolean;
+  diffRef?: string;
   ignoreRules?: string[];
   rulesFile?: string;
   customRules?: SecretRule[];

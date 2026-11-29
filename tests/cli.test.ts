@@ -30,17 +30,31 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.3.0");
+    expect(ver.stdout.trim()).toBe("1.4.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
     expect(help.stdout).toContain("clawleak guard install");
     expect(help.stdout).toContain("clawleak history");
+    expect(help.stdout).toContain("--diff <ref>");
 
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(45);
+    expect(parsed.count).toBe(50);
+
+    const filteredRules = spawnSync(
+      "node",
+      [CLI_PATH, "rules", "--category", "cloud-vcs", "--search", "digitalocean", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(filteredRules.status).toBe(0);
+    const parsedFiltered = JSON.parse(filteredRules.stdout) as {
+      count: number;
+      rules: Array<{ id: string }>;
+    };
+    expect(parsedFiltered.count).toBe(1);
+    expect(parsedFiltered.rules[0]?.id).toBe("digitalocean-pat");
   });
 
   it("scans sandbox, exits 1 on --fail-on high, writes SARIF & Markdown, and scrubs cleanly", () => {
@@ -134,6 +148,42 @@ describe("clawleak compiled CLI E2E", () => {
       encoding: "utf-8",
     });
     expect(ok.status).toBe(0);
+  });
+
+  it("scans only changed files with --diff HEAD~1 and exits 1 on --fail-on high", () => {
+    const { cwd, homeDir } = makeSandbox();
+    execFileSync("git", ["init"], { cwd, stdio: "ignore" });
+    execFileSync("git", ["config", "user.name", "Test User"], { cwd, stdio: "ignore" });
+    execFileSync("git", ["config", "user.email", "test@example.com"], { cwd, stdio: "ignore" });
+
+    fs.writeFileSync(path.join(cwd, "base.ts"), "export const safeBase = true;\n");
+    execFileSync("git", ["add", "-A"], { cwd, stdio: "ignore" });
+    execFileSync("git", ["commit", "-m", "base"], { cwd, stdio: "ignore" });
+
+    fs.writeFileSync(path.join(cwd, "delta.ts"), `export const gh = "${SYNTH_GH}";\n`);
+    execFileSync("git", ["add", "-A"], { cwd, stdio: "ignore" });
+    execFileSync("git", ["commit", "-m", "delta"], { cwd, stdio: "ignore" });
+
+    const diffCli = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "scan",
+        "--cwd",
+        cwd,
+        "--home",
+        homeDir,
+        "--diff",
+        "HEAD~1",
+        "--json",
+        "--fail-on",
+        "high",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(diffCli.status).toBe(1);
+    const diffParsed = JSON.parse(diffCli.stdout) as { findings: Array<{ relPath: string }> };
+    expect(diffParsed.findings.map((f) => f.relPath)).toEqual(["delta.ts"]);
   });
 
   it("returns exit code 2 on unknown CLI flag", () => {

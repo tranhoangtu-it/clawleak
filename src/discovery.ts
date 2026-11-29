@@ -229,6 +229,26 @@ function runGit(args: string[], cwd: string): { ok: boolean; stdout: string } {
   }
 }
 
+function addGitDiffTargets(
+  gitArgs: string[],
+  cwd: string,
+  homeDir: string,
+  targetMap: Map<string, ScanTarget>,
+): boolean {
+  const diffOut = runGit(gitArgs, cwd);
+  if (!diffOut.ok) {
+    return false;
+  }
+  for (const rel of diffOut.stdout.split(/\r?\n/)) {
+    const trimmed = rel.trim();
+    if (trimmed) {
+      const abs = path.join(cwd, trimmed);
+      addTargetIfExists(targetMap, abs, classifyPathSource(abs), cwd, homeDir);
+    }
+  }
+  return true;
+}
+
 /**
  * Discover all local AI agent configuration/transcript files and workspace targets.
  */
@@ -254,6 +274,31 @@ export function discoverScanTargets(options: ScanOptions = {}): ScanTarget[] {
           addTargetIfExists(targetMap, f, classifyPathSource(f), cwd, homeDir);
         }
       }
+    }
+    return [...targetMap.values()];
+  }
+
+  if (options.diffRef !== undefined) {
+    const ref = options.diffRef.trim();
+    if (!ref) {
+      throw new Error("Invalid empty git revision ref for --diff.");
+    }
+    const ok = addGitDiffTargets(
+      ["diff", "--name-only", "--diff-filter=ACM", ref],
+      cwd,
+      homeDir,
+      targetMap,
+    );
+    if (!ok) {
+      throw new Error(`Failed to resolve git diff '${ref}' in '${cwd}'.`);
+    }
+    if (options.staged) {
+      addGitDiffTargets(
+        ["diff", "--cached", "--name-only", "--diff-filter=ACM"],
+        cwd,
+        homeDir,
+        targetMap,
+      );
     }
     return [...targetMap.values()];
   }
@@ -400,16 +445,12 @@ export function discoverScanTargets(options: ScanOptions = {}): ScanTarget[] {
   }
 
   if (options.staged) {
-    const stagedOut = runGit(["diff", "--cached", "--name-only", "--diff-filter=ACM"], cwd);
-    if (stagedOut.ok) {
-      for (const rel of stagedOut.stdout.split(/\r?\n/)) {
-        const trimmed = rel.trim();
-        if (trimmed) {
-          const abs = path.join(cwd, trimmed);
-          addTargetIfExists(targetMap, abs, classifyPathSource(abs), cwd, homeDir);
-        }
-      }
-    }
+    addGitDiffTargets(
+      ["diff", "--cached", "--name-only", "--diff-filter=ACM"],
+      cwd,
+      homeDir,
+      targetMap,
+    );
     return [...targetMap.values()];
   }
 
