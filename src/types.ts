@@ -1,4 +1,6 @@
 export type Severity = "critical" | "high" | "medium" | "low";
+
+export type OutputFormat = "text" | "json" | "sarif" | "markdown";
 export type RuleCategory = "ai-llm" | "cloud-vcs" | "infra-auth" | "agent-config";
 
 export const SEVERITY_RANK: Record<Severity, number> = {
@@ -200,4 +202,25 @@ export interface DoctorReport {
     errors: number;
   };
   checks: DoctorCheck[];
+}
+
+export interface InitOptions {
+  cwd?: string;
+  homeDir?: string;
+  withRules?: boolean;
+  withBaseline?: boolean;
+  force?: boolean;
+}
+
+export interface InitResult {
+  cwd: string;
+  clawleakignorePath: string;
+  createdClawleakignore: boolean;
+  updatedClawleakignore: boolean;
+  addedIgnoreEntries: string[];
+  customRulesCreated: boolean;
+  customRulesPath?: string;
+  baselineWritten: boolean;
+  baselinePath?: string;
+  baselineEntries: number;
 }

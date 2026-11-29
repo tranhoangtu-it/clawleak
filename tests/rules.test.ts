@@ -69,14 +69,19 @@ const FIXTURES = {
     "0123456789ABCDEFGHIJK==",
     ";EndpointSuffix=core.windows.net",
   ].join(""),
+  shopifyTok: ["shpat", "0123456789abcdef0123456789abcdef"].join("_"),
+  pulumiTok: ["pul", "0123456789abcdef0123456789abcdef01234567"].join("-"),
+  grafanaTok: ["glsa", "MockGrafanaServiceAccount0123456", "a1b2c3d4"].join("_"),
+  algoliaKey: "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+  postmarkTok: ["a1b2c3d4", "e5f6", "4789", "8abc", "def012345678"].join("-"),
   jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
   pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 50 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(50);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(50);
+  it("exports 55 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(55);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(55);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -160,6 +165,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       `VA=${FIXTURES.vault}`,
       `PM=${FIXTURES.postman}`,
       `CLOUDFLARE_API_TOKEN="${FIXTURES.cfTok}"`,
+      `SHOPIFY=${FIXTURES.shopifyTok}`,
+      `PULUMI=${FIXTURES.pulumiTok}`,
+      `GRAFANA=${FIXTURES.grafanaTok}`,
+      `ALGOLIA_ADMIN_KEY="${FIXTURES.algoliaKey}"`,
+      `POSTMARK_SERVER_TOKEN="${FIXTURES.postmarkTok}"`,
       `DB="postgres://admin:ProdPass9876!@db.internal:5432/app"`,
       `AUTH="Authorization: Bearer ${FIXTURES.jwt}"`,
       FIXTURES.pemHeader,
@@ -179,6 +189,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "npm-access-token",
       "pypi-upload-token",
       "supabase-access-token",
+      "shopify-access-token",
+      "pulumi-access-token",
+      "grafana-service-token",
+      "algolia-admin-key",
+      "postmark-server-token",
       "linear-api-key",
       "sendgrid-api-key",
       "telegram-bot-token",

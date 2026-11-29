@@ -17,6 +17,7 @@ export { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 export { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";
 export { evaluateHookPayload, installGuards } from "./guard.js";
 export { scanGitHistory } from "./history.js";
+export { DEFAULT_CLAWLEAKIGNORE_ENTRIES, formatInitReport, initWorkspace } from "./init.js";
 export {
   formatBadgeJson,
   formatJsonReport,
@@ -51,6 +52,9 @@ export {
   type HistoryScanOptions,
   type HookEvaluation,
   type HygieneScore,
+  type InitOptions,
+  type InitResult,
+  type OutputFormat,
   type RuleCategory,
   type ScanOptions,
   type ScanReport,

@@ -5,6 +5,7 @@ import { cleanFiles } from "./clean.js";
 import { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 import { evaluateHookPayload, installGuards } from "./guard.js";
 import { scanGitHistory } from "./history.js";
+import { formatInitReport, initWorkspace } from "./init.js";
 import {
   formatBadgeJson,
   formatJsonReport,
@@ -15,6 +16,7 @@ import {
 import { BUILTIN_RULES, VALID_RULE_CATEGORIES, filterRules } from "./rules.js";
 import { TOOL_VERSION, loadCustomRules, scanWorkspace } from "./scanner.js";
 import {
+  type OutputFormat,
   type RuleCategory,
   SEVERITY_RANK,
   type ScanReport,
@@ -23,6 +25,7 @@ import {
 } from "./types.js";
 
 const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
+const VALID_FORMATS = new Set<OutputFormat>(["text", "json", "sarif", "markdown"]);
 
 function parseSeverity(val: string | undefined, flagName: string): Severity {
   if (!val || !VALID_SEVERITIES.has(val as Severity)) {
@@ -60,6 +63,15 @@ function parseDoctorThreshold(val: string | undefined, flagName: string): "warni
   return val;
 }
 
+function parseOutputFormat(val: string | undefined, flagName: string): OutputFormat {
+  if (!val || !VALID_FORMATS.has(val as OutputFormat)) {
+    throw new Error(
+      `Invalid value '${val ?? ""}' for ${flagName}. Expected text|json|sarif|markdown.`,
+    );
+  }
+  return val as OutputFormat;
+}
+
 function readNextArg(argv: string[], index: number, flag: string): string {
   const val = argv[index + 1];
   if (!val || val.startsWith("-")) {
@@ -79,6 +91,7 @@ function helpText(): string {
     "  clawleak guard install [options]         Harden .gitignore + Git & Claude Code hooks",
     "  clawleak guard check-stdin               Evaluate Claude Code hook stdin payload",
     "  clawleak doctor [options]                Audit hooks, .gitignore hygiene & key permissions",
+    "  clawleak init [options]                  Bootstrap .clawleakignore and optional rules/baseline",
     "  clawleak rules [--category c] [-q s]     List secret detection rules (built-in + custom)",
     "  clawleak badge [--json]                  Output shields.io hygiene score badge",
     "",
@@ -100,11 +113,17 @@ function helpText(): string {
     "      --min-severity <lvl>  Filter findings >= critical|high|medium|low",
     "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
+    "      --format <fmt>        Output format: text|json|sarif|markdown",
     "      --json                Output structured JSON report (secrets always masked)",
     "      --sarif               Output SARIF 2.1.0 for GitHub Code Scanning",
     "      --markdown            Output Markdown summary",
     "  -o, --output <file>       Write report output to a file",
     "      --no-color            Disable ANSI colors",
+    "",
+    "Init Options:",
+    "      --with-rules          Generate starter .clawleak.rules.json template",
+    "      --with-baseline       Generate initial .clawleak-baseline.json from repo scan",
+    "      --force               Overwrite starter rules/baseline files when initializing",
     "",
     "Clean Options:",
     "      --write, --apply      Apply redactions in place (default is dry-run)",
@@ -149,6 +168,7 @@ interface ParsedCli {
     | "clean"
     | "guard"
     | "doctor"
+    | "init"
     | "rules"
     | "badge"
     | "help"
@@ -168,6 +188,9 @@ interface ParsedCli {
   json: boolean;
   sarif: boolean;
   markdown: boolean;
+  withRules: boolean;
+  withBaseline: boolean;
+  force: boolean;
   write: boolean;
   backup: boolean;
   noColor: boolean;
@@ -196,6 +219,9 @@ function parseArgs(argv: string[]): ParsedCli {
     json: false,
     sarif: false,
     markdown: false,
+    withRules: false,
+    withBaseline: false,
+    force: false,
     write: false,
     backup: true,
     noColor: false,
@@ -215,6 +241,7 @@ function parseArgs(argv: string[]): ParsedCli {
     first === "redact" ||
     first === "guard" ||
     first === "doctor" ||
+    first === "init" ||
     first === "rules" ||
     first === "badge"
   ) {
@@ -289,6 +316,18 @@ function parseArgs(argv: string[]): ParsedCli {
     } else if (arg === "-q" || arg === "--search") {
       parsed.ruleQuery = readNextArg(argv, i, arg);
       i++;
+    } else if (arg === "--format") {
+      const fmt = parseOutputFormat(readNextArg(argv, i, arg), arg);
+      parsed.json = fmt === "json";
+      parsed.sarif = fmt === "sarif";
+      parsed.markdown = fmt === "markdown";
+      i++;
+    } else if (arg === "--with-rules") {
+      parsed.withRules = true;
+    } else if (arg === "--with-baseline") {
+      parsed.withBaseline = true;
+    } else if (arg === "--force") {
+      parsed.force = true;
     } else if (arg === "--json") {
       parsed.json = true;
     } else if (arg === "--sarif") {
@@ -365,6 +404,26 @@ async function main(): Promise<void> {
   }
 
   const combinedTargets = [...cli.targets, ...cli.positionals];
+
+  if (cli.command !== "scan" && cli.command !== "history" && (cli.sarif || cli.markdown)) {
+    throw new Error(`SARIF and Markdown output are only supported by 'scan' and 'history'.`);
+  }
+
+  if (cli.command === "init") {
+    const res = initWorkspace({
+      cwd: cli.cwd,
+      homeDir: cli.homeDir,
+      withRules: cli.withRules,
+      withBaseline: cli.withBaseline,
+      force: cli.force,
+    });
+    if (cli.json) {
+      writeOutput(`${JSON.stringify(res, null, 2)}\n`, cli.output);
+    } else {
+      writeOutput(formatInitReport(res), cli.output);
+    }
+    return;
+  }
 
   if (cli.command === "doctor") {
     const threshold = cli.failOnRaw ? parseDoctorThreshold(cli.failOnRaw, "--fail-on") : undefined;

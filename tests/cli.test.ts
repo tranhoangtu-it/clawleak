@@ -30,18 +30,20 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.4.0");
+    expect(ver.stdout.trim()).toBe("1.5.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
     expect(help.stdout).toContain("clawleak guard install");
     expect(help.stdout).toContain("clawleak history");
+    expect(help.stdout).toContain("clawleak init");
     expect(help.stdout).toContain("--diff <ref>");
+    expect(help.stdout).toContain("--format <fmt>");
 
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(50);
+    expect(parsed.count).toBe(55);
 
     const filteredRules = spawnSync(
       "node",
@@ -190,5 +192,60 @@ describe("clawleak compiled CLI E2E", () => {
     const bad = spawnSync("node", [CLI_PATH, "--unknown-flag"], { encoding: "utf-8" });
     expect(bad.status).toBe(2);
     expect(bad.stderr).toContain("Unknown flag");
+  });
+
+  it("bootstraps .clawleakignore and rules with init and supports --format", () => {
+    const { cwd, homeDir } = makeSandbox();
+    fs.writeFileSync(path.join(cwd, "app.ts"), `export const key = "${SYNTH_GH}";\n`);
+
+    const initRun = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "init",
+        "--cwd",
+        cwd,
+        "--home",
+        homeDir,
+        "--with-rules",
+        "--with-baseline",
+        "--json",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(initRun.status).toBe(0);
+    const initPayload = JSON.parse(initRun.stdout) as {
+      createdClawleakignore: boolean;
+      customRulesCreated: boolean;
+      baselineWritten: boolean;
+      baselineEntries: number;
+    };
+    expect(initPayload.createdClawleakignore).toBe(true);
+    expect(initPayload.customRulesCreated).toBe(true);
+    expect(initPayload.baselineWritten).toBe(true);
+    expect(initPayload.baselineEntries).toBe(1);
+    expect(fs.existsSync(path.join(cwd, ".clawleakignore"))).toBe(true);
+    expect(fs.existsSync(path.join(cwd, ".clawleak.rules.json"))).toBe(true);
+    expect(fs.existsSync(path.join(cwd, ".clawleak-baseline.json"))).toBe(true);
+
+    const fmtSarif = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--repo-only", "--format", "sarif"],
+      { encoding: "utf-8" },
+    );
+    expect(fmtSarif.status).toBe(0);
+    const sarifDoc = JSON.parse(fmtSarif.stdout) as {
+      version: string;
+      runs: Array<{ results: unknown[] }>;
+    };
+    expect(sarifDoc.version).toBe("2.1.0");
+    expect(sarifDoc.runs[0]?.results).toHaveLength(0);
+
+    const badFmt = spawnSync(
+      "node",
+      [CLI_PATH, "doctor", "--cwd", cwd, "--home", homeDir, "--format", "sarif"],
+      { encoding: "utf-8" },
+    );
+    expect(badFmt.status).toBe(2);
   });
 });
