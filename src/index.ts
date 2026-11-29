@@ -21,6 +21,7 @@ export { DEFAULT_CLAWLEAKIGNORE_ENTRIES, formatInitReport, initWorkspace } from 
 export {
   formatBadgeJson,
   formatJsonReport,
+  formatJunitReport,
   formatMarkdownReport,
   formatSarifReport,
   formatTextReport,

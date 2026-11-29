@@ -9,6 +9,7 @@ import { formatInitReport, initWorkspace } from "./init.js";
 import {
   formatBadgeJson,
   formatJsonReport,
+  formatJunitReport,
   formatMarkdownReport,
   formatSarifReport,
   formatTextReport,
@@ -25,7 +26,7 @@ import {
 } from "./types.js";
 
 const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
-const VALID_FORMATS = new Set<OutputFormat>(["text", "json", "sarif", "markdown"]);
+const VALID_FORMATS = new Set<OutputFormat>(["text", "json", "sarif", "markdown", "junit"]);
 
 function parseSeverity(val: string | undefined, flagName: string): Severity {
   if (!val || !VALID_SEVERITIES.has(val as Severity)) {
@@ -66,7 +67,7 @@ function parseDoctorThreshold(val: string | undefined, flagName: string): "warni
 function parseOutputFormat(val: string | undefined, flagName: string): OutputFormat {
   if (!val || !VALID_FORMATS.has(val as OutputFormat)) {
     throw new Error(
-      `Invalid value '${val ?? ""}' for ${flagName}. Expected text|json|sarif|markdown.`,
+      `Invalid value '${val ?? ""}' for ${flagName}. Expected text|json|sarif|markdown|junit.`,
     );
   }
   return val as OutputFormat;
@@ -115,10 +116,11 @@ function helpText(): string {
     "      --min-severity <lvl>  Filter findings >= critical|high|medium|low",
     "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
-    "      --format <fmt>        Output format: text|json|sarif|markdown",
+    "      --format <fmt>        Output format: text|json|sarif|markdown|junit",
     "      --json                Output structured JSON report (secrets always masked)",
     "      --sarif               Output SARIF 2.1.0 for GitHub Code Scanning",
     "      --markdown            Output Markdown summary",
+    "      --junit               Output JUnit XML report for CI test dashboards",
     "  -o, --output <file>       Write report output to a file",
     "      --no-color            Disable ANSI colors",
     "",
@@ -191,6 +193,7 @@ interface ParsedCli {
   json: boolean;
   sarif: boolean;
   markdown: boolean;
+  junit: boolean;
   withRules: boolean;
   withBaseline: boolean;
   force: boolean;
@@ -222,6 +225,7 @@ function parseArgs(argv: string[]): ParsedCli {
     json: false,
     sarif: false,
     markdown: false,
+    junit: false,
     withRules: false,
     withBaseline: false,
     force: false,
@@ -327,6 +331,7 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.json = fmt === "json";
       parsed.sarif = fmt === "sarif";
       parsed.markdown = fmt === "markdown";
+      parsed.junit = fmt === "junit";
       i++;
     } else if (arg === "--with-rules") {
       parsed.withRules = true;
@@ -340,6 +345,8 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.sarif = true;
     } else if (arg === "--markdown") {
       parsed.markdown = true;
+    } else if (arg === "--junit") {
+      parsed.junit = true;
     } else if (arg === "--write" || arg === "--apply") {
       parsed.write = true;
     } else if (arg === "--dry-run") {
@@ -372,7 +379,7 @@ function renderAndFinishScanReport(
 ): void {
   if (cli.writeBaselineFile) {
     const saved = writeBaseline(cwd, report, cli.writeBaselineFile);
-    if (!cli.json && !cli.sarif && !cli.markdown && !cli.output) {
+    if (!cli.json && !cli.sarif && !cli.markdown && !cli.junit && !cli.output) {
       process.stderr.write(`Saved baseline to ${saved.path} (${saved.count} entry/entries).\n`);
     }
   }
@@ -383,6 +390,8 @@ function renderAndFinishScanReport(
     writeOutput(formatJsonReport(report), cli.output);
   } else if (cli.markdown) {
     writeOutput(formatMarkdownReport(report), cli.output);
+  } else if (cli.junit) {
+    writeOutput(formatJunitReport(report), cli.output);
   } else {
     const useColor = !cli.noColor && Boolean(process.stdout.isTTY) && !cli.output;
     writeOutput(formatTextReport(report, useColor), cli.output);
@@ -411,8 +420,14 @@ async function main(): Promise<void> {
 
   const combinedTargets = [...cli.targets, ...cli.positionals];
 
-  if (cli.command !== "scan" && cli.command !== "history" && (cli.sarif || cli.markdown)) {
-    throw new Error(`SARIF and Markdown output are only supported by 'scan' and 'history'.`);
+  if (
+    cli.command !== "scan" &&
+    cli.command !== "history" &&
+    (cli.sarif || cli.markdown || cli.junit)
+  ) {
+    throw new Error(
+      `SARIF, Markdown, and JUnit output are only supported by 'scan' and 'history'.`,
+    );
   }
 
   if (cli.command === "init") {

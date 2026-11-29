@@ -7,6 +7,7 @@ import {
   computeHygieneScore,
   formatBadgeJson,
   formatJsonReport,
+  formatJunitReport,
   formatMarkdownReport,
   formatSarifReport,
   formatTextReport,
@@ -170,12 +171,28 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     };
     expect(sarif.version).toBe("2.1.0");
     expect(sarif.runs[0]?.tool.driver.name).toBe("clawleak");
-    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(60);
+    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(65);
     expect(sarif.runs[0]?.results[0]?.ruleId).toBe("github-pat");
 
     const md = formatMarkdownReport(report);
     expect(md).toContain("## clawleak Security Audit");
     expect(md).toContain("github-pat");
+
+    const junitFail = formatJunitReport(report);
+    expect(junitFail).toContain('<?xml version="1.0" encoding="UTF-8"?>');
+    expect(junitFail).toContain('<testsuite name="clawleak.secret-hygiene"');
+    expect(junitFail).toContain("github-pat");
+    expect(junitFail).not.toContain(SYNTH_GH);
+
+    const emptySandbox = makeSandbox();
+    const cleanReport = scanWorkspace({
+      cwd: emptySandbox.cwd,
+      homeDir: emptySandbox.homeDir,
+      repoOnly: true,
+    });
+    const junitPass = formatJunitReport(cleanReport);
+    expect(junitPass).toContain('tests="1" failures="0"');
+    expect(junitPass).toContain('name="secret-hygiene-audit"');
 
     const badge = JSON.parse(formatBadgeJson(report)) as {
       schemaVersion: number;

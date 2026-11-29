@@ -79,14 +79,19 @@ const FIXTURES = {
   notionTok: ["ntn", "MockNotionInternalIntegrationToken0123456789Ab"].join("_"),
   buildkiteTok: ["bkua", `${"0123456789abcdef".repeat(2)}01234567`].join("_"),
   tailscaleKey: ["tskey", "auth", "kMockTailscaleKey-0123456789Ab"].join("-"),
+  langsmithKey: ["lsv2", "pt", "0123456789abcdef0123456789abcdef", "9a1b2c3d4e"].join("_"),
+  wandbKey: ["wandb", "v1", "MockWeightsBiasesKey0123456789Ab"].join("_"),
+  honeycombKey: ["hcaik", "0123456789abcdefghjkmnpqrstuvw"].join("_"),
+  oktaTok: "00MockOktaApiTokenValue0123456789AbCdEfG12",
+  newRelicKey: ["NRAK", "0123456789ABCDEFGHJKLMNPQRS"].join("-"),
   jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
   pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 60 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(60);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(60);
+  it("exports 65 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(65);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(65);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -180,6 +185,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       `NOTION=${FIXTURES.notionTok}`,
       `BUILDKITE=${FIXTURES.buildkiteTok}`,
       `TAILSCALE=${FIXTURES.tailscaleKey}`,
+      `LANGSMITH=${FIXTURES.langsmithKey}`,
+      `WANDB=${FIXTURES.wandbKey}`,
+      `HONEYCOMB=${FIXTURES.honeycombKey}`,
+      `OKTA_API_TOKEN="${FIXTURES.oktaTok}"`,
+      `NEWRELIC=${FIXTURES.newRelicKey}`,
       `DB="postgres://admin:ProdPass9876!@db.internal:5432/app"`,
       `AUTH="Authorization: Bearer ${FIXTURES.jwt}"`,
       FIXTURES.pemHeader,
@@ -209,6 +219,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "notion-integration-token",
       "buildkite-agent-token",
       "tailscale-auth-key",
+      "langsmith-api-key",
+      "wandb-api-key",
+      "honeycomb-api-key",
+      "okta-api-token",
+      "newrelic-user-key",
       "linear-api-key",
       "sendgrid-api-key",
       "telegram-bot-token",

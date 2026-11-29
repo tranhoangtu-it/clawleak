@@ -217,6 +217,58 @@ export function formatMarkdownReport(report: ScanReport): string {
   return `${lines.join("\n")}\n`;
 }
 
+function escapeXml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+/**
+ * Render a JUnit XML report for CI dashboards and test-result aggregators.
+ */
+export function formatJunitReport(report: ScanReport): string {
+  const cases: string[] = [];
+
+  for (const f of report.findings) {
+    const name = escapeXml(`${f.id} in ${f.relPath}:${f.line}:${f.column}`);
+    const cls = escapeXml(`clawleak.${f.source}`);
+    const msg = escapeXml(`${f.ruleName} (${f.maskedPreview})`);
+    const body = escapeXml(
+      `${f.reason}\nprovider=${f.provider}\nseverity=${f.severity}\npreview=${f.maskedPreview}\nfingerprint=${f.fingerprint}`,
+    );
+    cases.push(
+      `    <testcase name="${name}" classname="${cls}"><failure message="${msg}" type="${escapeXml(f.severity)}">${body}</failure></testcase>`,
+    );
+  }
+
+  for (const issue of report.gitIssues) {
+    const state = issue.trackedInGit ? "tracked-in-git" : "unignored-agent-file";
+    const name = escapeXml(`git-hygiene:${state} ${issue.path}`);
+    const msg = escapeXml(issue.recommendation);
+    cases.push(
+      `    <testcase name="${name}" classname="clawleak.git-hygiene"><failure message="${msg}" type="${escapeXml(issue.severity)}">${msg}</failure></testcase>`,
+    );
+  }
+
+  const failures = cases.length;
+  if (cases.length === 0) {
+    cases.push(`    <testcase name="secret-hygiene-audit" classname="clawleak"/>`);
+  }
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<testsuites name="clawleak" tests="${cases.length}" failures="${failures}">`,
+    `  <testsuite name="clawleak.secret-hygiene" tests="${cases.length}" failures="${failures}">`,
+    ...cases,
+    "  </testsuite>",
+    "</testsuites>",
+    "",
+  ].join("\n");
+}
+
 export function formatBadgeJson(report: ScanReport): string {
   return `${JSON.stringify(
     {

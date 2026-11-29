@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.6.0");
+    expect(ver.stdout.trim()).toBe("1.7.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -40,11 +40,12 @@ describe("clawleak compiled CLI E2E", () => {
     expect(help.stdout).toContain("clawleak init");
     expect(help.stdout).toContain("--diff <ref>");
     expect(help.stdout).toContain("--format <fmt>");
+    expect(help.stdout).toContain("--junit");
 
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(60);
+    expect(parsed.count).toBe(65);
 
     const critRules = spawnSync(
       "node",
@@ -254,6 +255,14 @@ describe("clawleak compiled CLI E2E", () => {
     };
     expect(sarifDoc.version).toBe("2.1.0");
     expect(sarifDoc.runs[0]?.results).toHaveLength(0);
+
+    const fmtJunit = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--repo-only", "--junit"],
+      { encoding: "utf-8" },
+    );
+    expect(fmtJunit.status).toBe(0);
+    expect(fmtJunit.stdout).toContain('<testsuites name="clawleak" tests="1" failures="0">');
 
     const badFmt = spawnSync(
       "node",
