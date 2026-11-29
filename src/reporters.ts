@@ -1,6 +1,6 @@
 import { BUILTIN_RULES } from "./rules.js";
 import { TOOL_VERSION } from "./scanner.js";
-import type { ScanReport, Severity } from "./types.js";
+import type { ScanReport, SecretRule, Severity } from "./types.js";
 
 const SARIF_LEVEL: Record<Severity, "error" | "warning" | "note"> = {
   critical: "error",
@@ -110,7 +110,21 @@ export function formatJsonReport(report: ScanReport): string {
 /**
  * Render a SARIF 2.1.0 report suitable for GitHub Code Scanning alerts.
  */
-export function formatSarifReport(report: ScanReport): string {
+export function formatSarifReport(report: ScanReport, extraRules: SecretRule[] = []): string {
+  const mergedRules = extraRules.length > 0 ? [...BUILTIN_RULES, ...extraRules] : BUILTIN_RULES;
+  const seenIds = new Set(mergedRules.map((r) => r.id));
+  const findingFallbackRules = report.findings
+    .filter((f) => !seenIds.has(f.id) && seenIds.add(f.id))
+    .map((f) => ({
+      id: f.id,
+      name: f.ruleName,
+      description: f.reason,
+      severity: f.severity,
+      category: "agent-config" as const,
+      provider: f.provider,
+    }));
+  const allRules = [...mergedRules, ...findingFallbackRules];
+
   const sarif = {
     $schema:
       "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
@@ -122,7 +136,7 @@ export function formatSarifReport(report: ScanReport): string {
             name: "clawleak",
             version: TOOL_VERSION,
             informationUri: "https://github.com/tranhoangtu-it/clawleak",
-            rules: BUILTIN_RULES.map((rule) => ({
+            rules: allRules.map((rule) => ({
               id: rule.id,
               name: rule.name,
               shortDescription: { text: rule.name },

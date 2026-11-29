@@ -15,8 +15,9 @@ import {
   type Severity,
 } from "./types.js";
 
-export const TOOL_VERSION = "1.0.0";
+export const TOOL_VERSION = "1.1.0";
 const DEFAULT_MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024;
+const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
 
 export interface RawMatch {
   rule: SecretRule;
@@ -32,9 +33,10 @@ interface IgnoreConfig {
 
 function ruleSpecificity(rule: SecretRule): number {
   if (
-    rule.category === "ai-llm" ||
-    rule.category === "cloud-vcs" ||
-    rule.category === "infra-auth"
+    rule.id !== "claude-bash-permission-secret" &&
+    rule.id !== "inline-curl-sshpass-auth" &&
+    rule.id !== "inline-shell-env-password" &&
+    rule.id !== "mcp-config-plaintext-secret"
   ) {
     return 4;
   }
@@ -134,14 +136,107 @@ function matchRank(m: RawMatch): number {
  * Collect deduplicated, non-overlapping secret matches on a single line.
  * Shared by both the scanner and lossless redactor to prevent logic drift.
  */
+export function loadCustomRules(cwd: string, rulesFile?: string): SecretRule[] {
+  const explicit = rulesFile !== undefined && rulesFile.trim() !== "";
+  const resolved = explicit
+    ? path.resolve(cwd, rulesFile.trim())
+    : path.join(cwd, ".clawleak.rules.json");
+
+  if (!fs.existsSync(resolved)) {
+    if (explicit) {
+      throw new Error(`Custom rules file not found: ${resolved}`);
+    }
+    return [];
+  }
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fs.readFileSync(resolved, "utf-8"));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`Invalid JSON in custom rules file '${resolved}': ${msg}`);
+  }
+
+  const list = Array.isArray(raw)
+    ? raw
+    : raw !== null &&
+        typeof raw === "object" &&
+        Array.isArray((raw as Record<string, unknown>).rules)
+      ? ((raw as Record<string, unknown>).rules as unknown[])
+      : null;
+
+  if (!list) {
+    throw new Error(`Custom rules file '${resolved}' must be a JSON array or {"rules": [...]}`);
+  }
+
+  return list.map((item, idx) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error(`Custom rule #${idx + 1} must be an object`);
+    }
+    const obj = item as Record<string, unknown>;
+    const id = typeof obj.id === "string" ? obj.id.trim() : "";
+    const pattern = typeof obj.pattern === "string" ? obj.pattern : "";
+    if (!id || !pattern) {
+      throw new Error(`Custom rule #${idx + 1} requires non-empty 'id' and 'pattern' fields`);
+    }
+    const sevRaw = typeof obj.severity === "string" ? obj.severity.trim().toLowerCase() : "high";
+    if (!VALID_SEVERITIES.has(sevRaw as Severity)) {
+      throw new Error(`Custom rule '${id}' has invalid severity '${sevRaw}'`);
+    }
+    let compiled: RegExp;
+    try {
+      compiled = new RegExp(pattern, "gd");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`Custom rule '${id}' has invalid regex pattern: ${msg}`);
+    }
+    const provider =
+      typeof obj.provider === "string" && obj.provider.trim() ? obj.provider.trim() : "Custom";
+    const name = typeof obj.name === "string" && obj.name.trim() ? obj.name.trim() : id;
+    const description =
+      typeof obj.description === "string" && obj.description.trim()
+        ? obj.description.trim()
+        : `Custom rule match for ${id}.`;
+    const redactionTag =
+      typeof obj.redactionTag === "string" && obj.redactionTag.trim()
+        ? obj.redactionTag.trim()
+        : id.replace(/[^A-Za-z0-9]+/g, "_").toUpperCase();
+    const captureGroup =
+      typeof obj.captureGroup === "number" &&
+      Number.isInteger(obj.captureGroup) &&
+      obj.captureGroup > 0
+        ? obj.captureGroup
+        : undefined;
+    const minEntropy =
+      typeof obj.minEntropy === "number" && Number.isFinite(obj.minEntropy) && obj.minEntropy >= 0
+        ? obj.minEntropy
+        : undefined;
+
+    return {
+      id,
+      name,
+      provider,
+      severity: sevRaw as Severity,
+      category: "agent-config",
+      description,
+      pattern: compiled,
+      ...(captureGroup !== undefined ? { captureGroup } : {}),
+      ...(minEntropy !== undefined ? { minEntropy } : {}),
+      redactionTag,
+    };
+  });
+}
+
 export function collectLineMatches(
   lineText: string,
   relPath: string,
   source: AgentSource,
   ignoreRuleIds: Set<string>,
+  extraRules: SecretRule[] = [],
 ): RawMatch[] {
   const candidates: RawMatch[] = [];
-  for (const rule of BUILTIN_RULES) {
+  const rules = extraRules.length > 0 ? [...BUILTIN_RULES, ...extraRules] : BUILTIN_RULES;
+  for (const rule of rules) {
     if (ignoreRuleIds.has(rule.id)) {
       continue;
     }
@@ -192,6 +287,7 @@ export function scanText(
     source?: AgentSource;
     ignoreRuleIds?: Set<string>;
     minSeverity?: Severity;
+    customRules?: SecretRule[];
   },
 ): Finding[] {
   const relPath = meta.relPath ?? meta.file;
@@ -207,7 +303,13 @@ export function scanText(
     if (!lineText) {
       continue;
     }
-    const matches = collectLineMatches(lineText, relPath, source, ignoreRules);
+    const matches = collectLineMatches(
+      lineText,
+      relPath,
+      source,
+      ignoreRules,
+      meta.customRules ?? [],
+    );
     for (const m of matches) {
       if (SEVERITY_RANK[m.rule.severity] < minRank) {
         continue;
@@ -289,6 +391,7 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const maxBytes = options.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE_BYTES;
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
+  const customRules = options.customRules ?? loadCustomRules(cwd, options.rulesFile);
   const targets = discoverScanTargets(options);
 
   const countsByStore = new Map<AgentSource, number>();
@@ -330,6 +433,7 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
       source: target.source,
       ignoreRuleIds: ignore.ruleIds,
       minSeverity: options.minSeverity,
+      customRules,
     });
     allFindings.push(...findings);
   }

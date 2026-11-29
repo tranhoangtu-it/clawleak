@@ -16,6 +16,9 @@ export type AgentSource =
   | "vscode-mcp"
   | "claude-desktop"
   | "opencode"
+  | "cline"
+  | "continue"
+  | "zed"
   | "aider"
   | "dotenv"
   | "git-repo";
@@ -81,6 +84,8 @@ export interface ScanOptions {
   repoOnly?: boolean;
   staged?: boolean;
   ignoreRules?: string[];
+  rulesFile?: string;
+  customRules?: SecretRule[];
   minSeverity?: Severity;
   maxFileSizeBytes?: number;
 }
@@ -107,6 +112,8 @@ export interface CleanOptions {
   write?: boolean;
   backup?: boolean;
   ignoreRules?: string[];
+  rulesFile?: string;
+  customRules?: SecretRule[];
 }
 
 export interface CleanFileResult {
@@ -149,4 +156,31 @@ export interface HookEvaluation {
   toolName?: string;
   findings: Finding[];
   reason: string;
+}
+
+export type DoctorStatus = "ok" | "warning" | "error";
+
+export interface DoctorCheck {
+  id: string;
+  name: string;
+  status: DoctorStatus;
+  detail: string;
+  recommendation?: string;
+}
+
+export interface DoctorOptions {
+  cwd?: string;
+  homeDir?: string;
+  statModeProvider?: (absPath: string) => number | undefined;
+}
+
+export interface DoctorReport {
+  version: string;
+  checkedAt: string;
+  summary: {
+    ok: number;
+    warnings: number;
+    errors: number;
+  };
+  checks: DoctorCheck[];
 }

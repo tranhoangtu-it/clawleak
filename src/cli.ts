@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { cleanFiles } from "./clean.js";
+import { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 import { evaluateHookPayload, installGuards } from "./guard.js";
 import {
   formatBadgeJson,
@@ -10,7 +11,7 @@ import {
   formatTextReport,
 } from "./reporters.js";
 import { BUILTIN_RULES } from "./rules.js";
-import { TOOL_VERSION, scanWorkspace } from "./scanner.js";
+import { TOOL_VERSION, loadCustomRules, scanWorkspace } from "./scanner.js";
 import { SEVERITY_RANK, type Severity } from "./types.js";
 
 const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
@@ -22,6 +23,13 @@ function parseSeverity(val: string | undefined, flagName: string): Severity {
     );
   }
   return val as Severity;
+}
+
+function parseDoctorThreshold(val: string | undefined, flagName: string): "warning" | "error" {
+  if (val !== "warning" && val !== "error") {
+    throw new Error(`Invalid value '${val ?? ""}' for ${flagName}. Expected warning|error.`);
+  }
+  return val;
 }
 
 function readNextArg(argv: string[], index: number, flag: string): string {
@@ -41,7 +49,8 @@ function helpText(): string {
     "  clawleak clean [paths...] [options]      Scrub secrets cleanly in JSON/JSONL/text",
     "  clawleak guard install [options]         Harden .gitignore + Git & Claude Code hooks",
     "  clawleak guard check-stdin               Evaluate Claude Code hook stdin payload",
-    "  clawleak rules [--json]                  List built-in secret detection rules",
+    "  clawleak doctor [options]                Audit hooks, .gitignore hygiene & key permissions",
+    "  clawleak rules [--json]                  List secret detection rules (built-in + custom)",
     "  clawleak badge [--json]                  Output shields.io hygiene score badge",
     "",
     "Scan & Output Options:",
@@ -51,8 +60,9 @@ function helpText(): string {
     "      --agents-only         Audit AI agent stores only (skip general repo source files)",
     "      --repo-only           Audit workspace files only (skip ~/.claude, ~/.codex, ~/.gemini)",
     "      --staged              Scan Git staged files plus repo agent configs",
+    "      --rules <file>        Load custom regex rules JSON (default: .clawleak.rules.json)",
     "      --min-severity <lvl>  Filter findings >= critical|high|medium|low",
-    "      --fail-on <lvl>       Exit 1 if findings or git exposures >= critical|high|medium|low",
+    "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
     "      --json                Output structured JSON report (secrets always masked)",
     "      --sarif               Output SARIF 2.1.0 for GitHub Code Scanning",
@@ -97,7 +107,7 @@ function writeOutput(text: string, outFile?: string): void {
 }
 
 interface ParsedCli {
-  command: "scan" | "clean" | "guard" | "rules" | "badge" | "help" | "version";
+  command: "scan" | "clean" | "guard" | "doctor" | "rules" | "badge" | "help" | "version";
   subcommand?: string;
   positionals: string[];
   targets: string[];
@@ -117,8 +127,9 @@ interface ParsedCli {
   gitignore: boolean;
   commandPrefix?: string;
   output?: string;
+  rulesFile?: string;
   minSeverity?: Severity;
-  failOn?: Severity;
+  failOnRaw?: string;
   ignoreRules: string[];
 }
 
@@ -149,6 +160,7 @@ function parseArgs(argv: string[]): ParsedCli {
     first === "clean" ||
     first === "redact" ||
     first === "guard" ||
+    first === "doctor" ||
     first === "rules" ||
     first === "badge"
   ) {
@@ -182,11 +194,14 @@ function parseArgs(argv: string[]): ParsedCli {
     } else if (arg === "-o" || arg === "--output") {
       parsed.output = readNextArg(argv, i, arg);
       i++;
+    } else if (arg === "--rules") {
+      parsed.rulesFile = readNextArg(argv, i, arg);
+      i++;
     } else if (arg === "--min-severity") {
       parsed.minSeverity = parseSeverity(readNextArg(argv, i, arg), arg);
       i++;
     } else if (arg === "--fail-on") {
-      parsed.failOn = parseSeverity(readNextArg(argv, i, arg), arg);
+      parsed.failOnRaw = readNextArg(argv, i, arg);
       i++;
     } else if (arg === "--ignore-rule") {
       parsed.ignoreRules.push(readNextArg(argv, i, arg));
@@ -242,9 +257,26 @@ async function main(): Promise<void> {
 
   const combinedTargets = [...cli.targets, ...cli.positionals];
 
-  if (cli.command === "rules") {
+  if (cli.command === "doctor") {
+    const threshold = cli.failOnRaw ? parseDoctorThreshold(cli.failOnRaw, "--fail-on") : undefined;
+    const report = runDoctor({ cwd: cli.cwd, homeDir: cli.homeDir });
     if (cli.json) {
-      const payload = BUILTIN_RULES.map((r) => ({
+      writeOutput(`${JSON.stringify(report, null, 2)}\n`, cli.output);
+    } else {
+      writeOutput(formatDoctorReport(report), cli.output);
+    }
+    if (shouldFailDoctor(report, threshold)) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (cli.command === "rules") {
+    const cwd = path.resolve(cli.cwd ?? process.cwd());
+    const customRules = loadCustomRules(cwd, cli.rulesFile);
+    const allRules = [...BUILTIN_RULES, ...customRules];
+    if (cli.json) {
+      const payload = allRules.map((r) => ({
         id: r.id,
         name: r.name,
         provider: r.provider,
@@ -258,10 +290,10 @@ async function main(): Promise<void> {
         cli.output,
       );
     } else {
-      const lines = BUILTIN_RULES.map(
+      const lines = allRules.map(
         (r) => `${r.severity.toUpperCase().padEnd(8)} ${r.id.padEnd(32)} [${r.provider}]`,
       );
-      writeOutput(`Built-in rules (${BUILTIN_RULES.length}):\n${lines.join("\n")}\n`, cli.output);
+      writeOutput(`Secret rules (${allRules.length}):\n${lines.join("\n")}\n`, cli.output);
     }
     return;
   }
@@ -273,6 +305,7 @@ async function main(): Promise<void> {
       targets: combinedTargets.length > 0 ? combinedTargets : undefined,
       agentsOnly: cli.agentsOnly,
       repoOnly: cli.repoOnly,
+      rulesFile: cli.rulesFile,
       ignoreRules: cli.ignoreRules,
     });
     if (cli.json) {
@@ -295,6 +328,7 @@ async function main(): Promise<void> {
       targets: combinedTargets.length > 0 ? combinedTargets : undefined,
       write: cli.write,
       backup: cli.backup,
+      rulesFile: cli.rulesFile,
       ignoreRules: cli.ignoreRules,
     });
     if (cli.json) {
@@ -357,6 +391,9 @@ async function main(): Promise<void> {
   }
 
   // Default: scan
+  const failOn = cli.failOnRaw ? parseSeverity(cli.failOnRaw, "--fail-on") : undefined;
+  const cwd = path.resolve(cli.cwd ?? process.cwd());
+  const customRules = loadCustomRules(cwd, cli.rulesFile);
   const report = scanWorkspace({
     cwd: cli.cwd,
     homeDir: cli.homeDir,
@@ -365,11 +402,13 @@ async function main(): Promise<void> {
     repoOnly: cli.repoOnly,
     staged: cli.staged,
     ignoreRules: cli.ignoreRules,
+    rulesFile: cli.rulesFile,
+    customRules,
     minSeverity: cli.minSeverity,
   });
 
   if (cli.sarif) {
-    writeOutput(formatSarifReport(report), cli.output);
+    writeOutput(formatSarifReport(report, customRules), cli.output);
   } else if (cli.json) {
     writeOutput(formatJsonReport(report), cli.output);
   } else if (cli.markdown) {
@@ -379,8 +418,8 @@ async function main(): Promise<void> {
     writeOutput(formatTextReport(report, useColor), cli.output);
   }
 
-  if (cli.failOn) {
-    const threshold = SEVERITY_RANK[cli.failOn];
+  if (failOn) {
+    const threshold = SEVERITY_RANK[failOn];
     const breachedFindings = report.findings.some((f) => SEVERITY_RANK[f.severity] >= threshold);
     const breachedGit = report.gitIssues.some((g) => SEVERITY_RANK[g.severity] >= threshold);
     if (breachedFindings || breachedGit) {

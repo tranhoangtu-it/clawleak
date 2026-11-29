@@ -6,6 +6,9 @@ const MCP_OR_ENV_SOURCES = new Set<AgentSource>([
   "vscode-mcp",
   "claude-desktop",
   "opencode",
+  "cline",
+  "continue",
+  "zed",
   "dotenv",
 ]);
 

@@ -1,16 +1,23 @@
 import fs from "node:fs";
 import path from "node:path";
 import { discoverScanTargets } from "./discovery.js";
-import { collectLineMatches, loadIgnoreConfig } from "./scanner.js";
-import type { AgentSource, CleanFileResult, CleanOptions, CleanReport } from "./types.js";
+import { collectLineMatches, loadCustomRules, loadIgnoreConfig } from "./scanner.js";
+import type {
+  AgentSource,
+  CleanFileResult,
+  CleanOptions,
+  CleanReport,
+  SecretRule,
+} from "./types.js";
 
 function redactSingleLine(
   line: string,
   relPath: string,
   source: AgentSource,
   ignoreRuleIds: Set<string>,
+  extraRules: SecretRule[] = [],
 ): { text: string; count: number } {
-  const matches = collectLineMatches(line, relPath, source, ignoreRuleIds);
+  const matches = collectLineMatches(line, relPath, source, ignoreRuleIds, extraRules);
   if (matches.length === 0) {
     return { text: line, count: 0 };
   }
@@ -30,6 +37,7 @@ function redactPlaintext(
   relPath: string,
   source: AgentSource,
   ignoreRuleIds: Set<string>,
+  extraRules: SecretRule[] = [],
 ): { text: string; count: number } {
   const lines = content.split(/\r?\n/);
   let count = 0;
@@ -37,7 +45,7 @@ function redactPlaintext(
     if (!line) {
       return line;
     }
-    const res = redactSingleLine(line, relPath, source, ignoreRuleIds);
+    const res = redactSingleLine(line, relPath, source, ignoreRuleIds, extraRules);
     count += res.count;
     return res.text;
   });
@@ -49,19 +57,20 @@ function redactJsonNode(
   relPath: string,
   source: AgentSource,
   ignoreRuleIds: Set<string>,
+  extraRules: SecretRule[] = [],
 ): { value: unknown; count: number } {
   if (typeof node === "string") {
     if (node.includes("\n")) {
-      const res = redactPlaintext(node, relPath, source, ignoreRuleIds);
+      const res = redactPlaintext(node, relPath, source, ignoreRuleIds, extraRules);
       return { value: res.text, count: res.count };
     }
-    const res = redactSingleLine(node, relPath, source, ignoreRuleIds);
+    const res = redactSingleLine(node, relPath, source, ignoreRuleIds, extraRules);
     return { value: res.text, count: res.count };
   }
   if (Array.isArray(node)) {
     let count = 0;
     const arr = node.map((item) => {
-      const res = redactJsonNode(item, relPath, source, ignoreRuleIds);
+      const res = redactJsonNode(item, relPath, source, ignoreRuleIds, extraRules);
       count += res.count;
       return res.value;
     });
@@ -71,7 +80,7 @@ function redactJsonNode(
     let count = 0;
     const next: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-      const res = redactJsonNode(v, relPath, source, ignoreRuleIds);
+      const res = redactJsonNode(v, relPath, source, ignoreRuleIds, extraRules);
       count += res.count;
       next[k] = res.value;
     }
@@ -118,11 +127,12 @@ export function redactContent(
   relPath: string,
   source: AgentSource,
   ignoreRuleIds: Set<string>,
+  extraRules: SecretRule[] = [],
 ): { nextContent: string; count: number; validJsonAfter: boolean } {
   if (format === "json") {
     try {
       const parsed: unknown = JSON.parse(content);
-      const res = redactJsonNode(parsed, relPath, source, ignoreRuleIds);
+      const res = redactJsonNode(parsed, relPath, source, ignoreRuleIds, extraRules);
       if (res.count === 0) {
         return { nextContent: content, count: 0, validJsonAfter: true };
       }
@@ -133,7 +143,7 @@ export function redactContent(
         validJsonAfter: validateJsonOrJsonl("json", serialized),
       };
     } catch {
-      const fallback = redactPlaintext(content, relPath, source, ignoreRuleIds);
+      const fallback = redactPlaintext(content, relPath, source, ignoreRuleIds, extraRules);
       return {
         nextContent: fallback.text,
         count: fallback.count,
@@ -157,11 +167,11 @@ export function redactContent(
       }
       try {
         const parsed: unknown = JSON.parse(line);
-        const res = redactJsonNode(parsed, relPath, source, ignoreRuleIds);
+        const res = redactJsonNode(parsed, relPath, source, ignoreRuleIds, extraRules);
         totalCount += res.count;
         outLines.push(res.count > 0 ? JSON.stringify(res.value) : line);
       } catch {
-        const fallback = redactSingleLine(line, relPath, source, ignoreRuleIds);
+        const fallback = redactSingleLine(line, relPath, source, ignoreRuleIds, extraRules);
         totalCount += fallback.count;
         outLines.push(fallback.text);
       }
@@ -175,7 +185,7 @@ export function redactContent(
     };
   }
 
-  const plain = redactPlaintext(content, relPath, source, ignoreRuleIds);
+  const plain = redactPlaintext(content, relPath, source, ignoreRuleIds, extraRules);
   return {
     nextContent: plain.count > 0 ? plain.text : content,
     count: plain.count,
@@ -202,6 +212,7 @@ export function cleanFiles(options: CleanOptions = {}): CleanReport {
   const write = options.write === true;
   const backup = options.backup !== false;
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
+  const customRules = options.customRules ?? loadCustomRules(cwd, options.rulesFile);
   const targets = discoverScanTargets({
     cwd: options.cwd,
     homeDir: options.homeDir,
@@ -233,6 +244,7 @@ export function cleanFiles(options: CleanOptions = {}): CleanReport {
       normalizedRel,
       target.source,
       ignore.ruleIds,
+      customRules,
     );
 
     if (count === 0) {

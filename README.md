@@ -2,7 +2,7 @@
 
 # clawleak
 
-**Find, redact, and block plaintext secrets leaked into Claude Code, Cursor, Codex, Gemini CLI, Aider & MCP local files — 100% offline.**
+**Find, redact, and block plaintext secrets leaked into Claude Code, Cursor, Codex, Gemini CLI, Cline, Continue, Zed, Aider & MCP local files — 100% offline.**
 
 [![CI](https://github.com/tranhoangtu-it/clawleak/actions/workflows/ci.yml/badge.svg)](https://github.com/tranhoangtu-it/clawleak/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -24,8 +24,8 @@ npx clawleak
 AI coding assistants silently write months of plaintext production secrets across hidden local files and repo configs:
 
 1. **Claude Code `.claude/settings.local.json`** — clicking *"Yes, and don't ask again"* persists full shell invocations such as `Bash(PGPASSWORD=**** psql ...)` or `Bash(curl -H "Authorization: Bearer ****")` directly inside the repo without updating `.gitignore`.
-2. **Agent JSONL Session Histories** — `~/.claude/projects/**/*.jsonl`, `~/.codex/sessions/**/*.jsonl`, `~/.gemini/tmp/**`, and `.aider.chat.history.md` record every pasted `.env` snippet, database URI, bearer JWT, and private key in plaintext.
-3. **MCP Client Configs** — `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `claude_desktop_config.json`, and `opencode.json` frequently hardcode API tokens instead of using `${ENV_VAR}` references.
+2. **Agent JSONL Session Histories & Editor Configs** — `~/.claude/projects/**/*.jsonl`, `~/.codex/sessions/**/*.jsonl`, `~/.gemini/tmp/**`, `.continue/config.{json,yaml}`, `.clinerules`, `.zed/settings.json`, and `.aider.chat.history.md` record pasted `.env` snippets, database URIs, bearer JWTs, and private keys in plaintext.
+3. **MCP Client Configs** — `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `cline_mcp_settings.json`, `claude_desktop_config.json`, and `opencode.json` frequently hardcode API tokens instead of using `${ENV_VAR}` references.
 
 Standard secret scanners focus on git blobs and raw text regexes. They do **not** target agent stores automatically, cannot scrub JSON/JSONL records without breaking JSON syntax, and cannot install a Claude Code `PreToolUse` hook to prevent future leaks.
 
@@ -34,8 +34,9 @@ Standard secret scanners focus on git blobs and raw text regexes. They do **not*
 ## Key Features
 
 - **Zero Runtime Dependencies & 100% Offline** — zero network requests, single compact Node bundle, secrets strictly masked (`sk-ant****9a2f`) in every report.
-- **34 High-Precision Detectors** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks.
+- **34 Built-In Detectors + Custom Team Rules** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks, extensible via `.clawleak.rules.json` or `--rules <file>`.
 - **Lossless JSON & JSONL Redaction (`clawleak clean`)** — dry-run by default; `--write` scrubs leaked substrings into `[REDACTED:<PROVIDER>]` at AST level and validates every modified JSON object and JSONL line via `JSON.parse` before atomic replacement with `.clawleak.bak` backups.
+- **Environment & Guard Doctor (`clawleak doctor`)** — verifies `.gitignore` coverage, Git `pre-commit` and Claude `PreToolUse` hooks, tracked secret files, and local credential permissions (`chmod 600`), with `--fail-on warning|error` and `--json`.
 - **Real-Time Leak Prevention (`clawleak guard`)** — installs a **Claude Code `PreToolUse` hook** (blocks inline credentials and `cat .env` / `Read ~/.aws/credentials` before they enter session history), a **Git `pre-commit` hook**, and `.gitignore` hardening in one command.
 - **CI-Ready Outputs** — `--json`, `--sarif` (SARIF 2.1.0 for GitHub Code Scanning), `--markdown`, `--badge`, and `--fail-on <critical|high|medium|low>`.
 
@@ -66,11 +67,14 @@ npx clawleak clean
 npx clawleak clean --write
 ```
 
-### 3. Block Future Leaks Automatically
+### 3. Block Future Leaks & Audit Your Environment (`guard` + `doctor`)
 
 ```bash
 # Harden .gitignore + install Git pre-commit & Claude Code PreToolUse hooks
 npx clawleak guard install
+
+# Verify hooks, .gitignore hygiene, and credential permissions in CI or locally
+npx clawleak doctor --fail-on warning
 ```
 
 Claude Code adds an entry in `.claude/settings.json` running `clawleak guard check-stdin`, returning exit code `2` whenever a tool call attempts to inline credentials or read `.env` / `~/.aws/credentials` / SSH private keys into agent transcripts.
@@ -115,7 +119,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tranhoangtu-it/clawleak@v1.0.0
+      - uses: tranhoangtu-it/clawleak@v1.1.0
         with:
           target: "."
           fail-on: "high"
@@ -138,15 +142,46 @@ rule:slack-webhook
 
 ---
 
+## Custom Rules (`.clawleak.rules.json` / `--rules`)
+
+Add team-specific token detectors in `.clawleak.rules.json` at the repo root (or pass `--rules path/to/rules.json`):
+
+```json
+{
+  "rules": [
+    {
+      "id": "acme-service-token",
+      "name": "Acme Internal Token",
+      "provider": "Acme",
+      "severity": "high",
+      "pattern": "acmetok_[a-z0-9]{16,32}",
+      "redactionTag": "ACME_TOKEN"
+    }
+  ]
+}
+```
+
+Custom rules work seamlessly across `clawleak scan` (including `--sarif`), `clawleak clean --write`, and `clawleak rules`.
+
+---
+
 ## Programmatic TypeScript / Node.js SDK
 
 ```ts
-import { cleanFiles, evaluateHookPayload, scanWorkspace } from "clawleak";
+import {
+  cleanFiles,
+  evaluateHookPayload,
+  loadCustomRules,
+  runDoctor,
+  scanWorkspace,
+} from "clawleak";
 
-const report = scanWorkspace({ cwd: process.cwd(), repoOnly: true });
+const customRules = loadCustomRules(process.cwd());
+const report = scanWorkspace({ cwd: process.cwd(), repoOnly: true, customRules });
 console.log(report.hygiene.score, report.hygiene.grade, report.findings.length);
 
-const preview = cleanFiles({ cwd: process.cwd(), write: false });
+const preview = cleanFiles({ cwd: process.cwd(), write: false, customRules });
+const doctor = runDoctor({ cwd: process.cwd() });
 const hookCheck = evaluateHookPayload(JSON.stringify({ tool_name: "Bash", tool_input: { command: "git status" } }));
 ```
 

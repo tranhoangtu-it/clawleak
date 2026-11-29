@@ -120,6 +120,19 @@ export function classifyPathSource(absPath: string): AgentSource {
   if (norm.includes("opencode")) {
     return "opencode";
   }
+  if (
+    norm.includes("cline_mcp_settings.json") ||
+    norm.includes("/.cline/") ||
+    base === ".clinerules"
+  ) {
+    return "cline";
+  }
+  if (norm.includes("/.continue/")) {
+    return "continue";
+  }
+  if (norm.includes("/.zed/") || norm.includes("/zed/settings.json")) {
+    return "zed";
+  }
   if (base.startsWith(".aider")) {
     return "aider";
   }
@@ -271,6 +284,52 @@ export function discoverScanTargets(options: ScanOptions = {}): ScanTarget[] {
       { path: path.join(homeDir, ".cursor", "mcp.json"), source: "cursor" },
       { path: path.join(homeDir, ".codeium", "windsurf", "mcp_config.json"), source: "windsurf" },
       { path: path.join(xdgConfig, "opencode", "opencode.json"), source: "opencode" },
+      { path: path.join(homeDir, ".continue", "config.json"), source: "continue" },
+      { path: path.join(homeDir, ".continue", "config.yaml"), source: "continue" },
+      { path: path.join(xdgConfig, "zed", "settings.json"), source: "zed" },
+      { path: path.join(appData, "Zed", "settings.json"), source: "zed" },
+      {
+        path: path.join(homeDir, "Library", "Application Support", "Zed", "settings.json"),
+        source: "zed",
+      },
+      {
+        path: path.join(
+          xdgConfig,
+          "Code",
+          "User",
+          "globalStorage",
+          "saoudrizwan.claude-dev",
+          "settings",
+          "cline_mcp_settings.json",
+        ),
+        source: "cline",
+      },
+      {
+        path: path.join(
+          appData,
+          "Code",
+          "User",
+          "globalStorage",
+          "saoudrizwan.claude-dev",
+          "settings",
+          "cline_mcp_settings.json",
+        ),
+        source: "cline",
+      },
+      {
+        path: path.join(
+          homeDir,
+          "Library",
+          "Application Support",
+          "Code",
+          "User",
+          "globalStorage",
+          "saoudrizwan.claude-dev",
+          "settings",
+          "cline_mcp_settings.json",
+        ),
+        source: "cline",
+      },
       { path: path.join(xdgConfig, "Code", "User", "mcp.json"), source: "vscode-mcp" },
       { path: path.join(appData, "Code", "User", "mcp.json"), source: "vscode-mcp" },
       {
@@ -322,6 +381,11 @@ export function discoverScanTargets(options: ScanOptions = {}): ScanTarget[] {
     { rel: ".windsurf/mcp.json", source: "windsurf" },
     { rel: ".vscode/mcp.json", source: "vscode-mcp" },
     { rel: "opencode.json", source: "opencode" },
+    { rel: ".clinerules", source: "cline" },
+    { rel: ".cline/mcp_settings.json", source: "cline" },
+    { rel: ".continue/config.json", source: "continue" },
+    { rel: ".continue/config.yaml", source: "continue" },
+    { rel: ".zed/settings.json", source: "zed" },
     { rel: ".aider.chat.history.md", source: "aider" },
     { rel: ".aider.input.history", source: "aider" },
     { rel: ".aider.conf.yml", source: "aider" },

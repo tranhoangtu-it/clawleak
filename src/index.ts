@@ -5,6 +5,7 @@ export {
   discoverScanTargets,
   RECOMMENDED_GITIGNORE_ENTRIES,
 } from "./discovery.js";
+export { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 export { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";
 export { evaluateHookPayload, installGuards } from "./guard.js";
 export {
@@ -18,6 +19,7 @@ export { BUILTIN_RULES } from "./rules.js";
 export {
   collectLineMatches,
   computeHygieneScore,
+  loadCustomRules,
   loadIgnoreConfig,
   scanText,
   scanWorkspace,
@@ -29,6 +31,10 @@ export {
   type CleanFileResult,
   type CleanOptions,
   type CleanReport,
+  type DoctorCheck,
+  type DoctorOptions,
+  type DoctorReport,
+  type DoctorStatus,
   type Finding,
   type GitExposureIssue,
   type GuardInstallOptions,
