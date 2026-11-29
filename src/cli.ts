@@ -4,6 +4,7 @@ import { writeBaseline } from "./baseline.js";
 import { cleanFiles } from "./clean.js";
 import { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 import { evaluateHookPayload, installGuards } from "./guard.js";
+import { scanGitHistory } from "./history.js";
 import {
   formatBadgeJson,
   formatJsonReport,
@@ -13,7 +14,7 @@ import {
 } from "./reporters.js";
 import { BUILTIN_RULES } from "./rules.js";
 import { TOOL_VERSION, loadCustomRules, scanWorkspace } from "./scanner.js";
-import { SEVERITY_RANK, type Severity } from "./types.js";
+import { SEVERITY_RANK, type ScanReport, type SecretRule, type Severity } from "./types.js";
 
 const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
 
@@ -24,6 +25,17 @@ function parseSeverity(val: string | undefined, flagName: string): Severity {
     );
   }
   return val as Severity;
+}
+
+function parseMaxCommits(val: string | undefined, flagName: string): number {
+  if (!val || !/^\d+$/.test(val)) {
+    throw new Error(`Invalid value '${val ?? ""}' for ${flagName}. Expected integer 1..5000.`);
+  }
+  const n = Number.parseInt(val, 10);
+  if (n < 1 || n > 5000) {
+    throw new Error(`Invalid value '${val}' for ${flagName}. Expected integer 1..5000.`);
+  }
+  return n;
 }
 
 function parseDoctorThreshold(val: string | undefined, flagName: string): "warning" | "error" {
@@ -47,6 +59,7 @@ function helpText(): string {
     "",
     "Usage:",
     "  clawleak [scan] [paths...] [options]     Scan local AI agent stores & repo files",
+    "  clawleak history [range] [options]       Scan git commit history diffs for leaked secrets",
     "  clawleak clean [paths...] [options]      Scrub secrets cleanly in JSON/JSONL/text",
     "  clawleak guard install [options]         Harden .gitignore + Git & Claude Code hooks",
     "  clawleak guard check-stdin               Evaluate Claude Code hook stdin payload",
@@ -61,6 +74,7 @@ function helpText(): string {
     "      --agents-only         Audit AI agent stores only (skip general repo source files)",
     "      --repo-only           Audit workspace files only (skip ~/.claude, ~/.codex, ~/.gemini)",
     "      --staged              Scan Git staged files plus repo agent configs",
+    "      --max-commits <n>     Max commits to scan in 'history' mode (default: 50, 1..5000)",
     "      --rules <file>        Load custom regex rules JSON (default: .clawleak.rules.json)",
     "      --baseline <file>     Suppress known findings in baseline JSON (.clawleak-baseline.json)",
     "      --write-baseline <f>  Save current findings snapshot into a baseline JSON file",
@@ -111,7 +125,16 @@ function writeOutput(text: string, outFile?: string): void {
 }
 
 interface ParsedCli {
-  command: "scan" | "clean" | "guard" | "doctor" | "rules" | "badge" | "help" | "version";
+  command:
+    | "scan"
+    | "history"
+    | "clean"
+    | "guard"
+    | "doctor"
+    | "rules"
+    | "badge"
+    | "help"
+    | "version";
   subcommand?: string;
   positionals: string[];
   targets: string[];
@@ -120,6 +143,7 @@ interface ParsedCli {
   agentsOnly: boolean;
   repoOnly: boolean;
   staged: boolean;
+  maxCommits?: number;
   json: boolean;
   sarif: boolean;
   markdown: boolean;
@@ -165,6 +189,7 @@ function parseArgs(argv: string[]): ParsedCli {
   const first = argv[0];
   if (
     first === "scan" ||
+    first === "history" ||
     first === "clean" ||
     first === "redact" ||
     first === "guard" ||
@@ -231,6 +256,9 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.repoOnly = true;
     } else if (arg === "--staged") {
       parsed.staged = true;
+    } else if (arg === "--max-commits") {
+      parsed.maxCommits = parseMaxCommits(readNextArg(argv, i, arg), arg);
+      i++;
     } else if (arg === "--json") {
       parsed.json = true;
     } else if (arg === "--sarif") {
@@ -258,6 +286,41 @@ function parseArgs(argv: string[]): ParsedCli {
     }
   }
   return parsed;
+}
+
+function renderAndFinishScanReport(
+  report: ScanReport,
+  cli: ParsedCli,
+  cwd: string,
+  customRules: SecretRule[],
+  failOn: Severity | undefined,
+): void {
+  if (cli.writeBaselineFile) {
+    const saved = writeBaseline(cwd, report, cli.writeBaselineFile);
+    if (!cli.json && !cli.sarif && !cli.markdown && !cli.output) {
+      process.stderr.write(`Saved baseline to ${saved.path} (${saved.count} entry/entries).\n`);
+    }
+  }
+
+  if (cli.sarif) {
+    writeOutput(formatSarifReport(report, customRules), cli.output);
+  } else if (cli.json) {
+    writeOutput(formatJsonReport(report), cli.output);
+  } else if (cli.markdown) {
+    writeOutput(formatMarkdownReport(report), cli.output);
+  } else {
+    const useColor = !cli.noColor && Boolean(process.stdout.isTTY) && !cli.output;
+    writeOutput(formatTextReport(report, useColor), cli.output);
+  }
+
+  if (failOn) {
+    const threshold = SEVERITY_RANK[failOn];
+    const breachedFindings = report.findings.some((f) => SEVERITY_RANK[f.severity] >= threshold);
+    const breachedGit = report.gitIssues.some((g) => SEVERITY_RANK[g.severity] >= threshold);
+    if (breachedFindings || breachedGit) {
+      process.exitCode = 1;
+    }
+  }
 }
 
 async function main(): Promise<void> {
@@ -408,10 +471,30 @@ async function main(): Promise<void> {
     return;
   }
 
-  // Default: scan
+  // Scan & History share reporting, baseline export, and fail-on logic
   const failOn = cli.failOnRaw ? parseSeverity(cli.failOnRaw, "--fail-on") : undefined;
   const cwd = path.resolve(cli.cwd ?? process.cwd());
   const customRules = loadCustomRules(cwd, cli.rulesFile);
+
+  if (cli.command === "history") {
+    if (cli.positionals.length > 1) {
+      throw new Error("clawleak history accepts at most one optional revision range.");
+    }
+    const report = scanGitHistory({
+      cwd: cli.cwd,
+      range: cli.positionals[0],
+      maxCommits: cli.maxCommits,
+      ignoreRules: cli.ignoreRules,
+      rulesFile: cli.rulesFile,
+      customRules,
+      baselineFile: cli.writeBaselineFile ? undefined : cli.baselineFile,
+      noBaseline: Boolean(cli.noBaseline || cli.writeBaselineFile),
+      minSeverity: cli.minSeverity,
+    });
+    renderAndFinishScanReport(report, cli, cwd, customRules, failOn);
+    return;
+  }
+
   const report = scanWorkspace({
     cwd: cli.cwd,
     homeDir: cli.homeDir,
@@ -427,32 +510,7 @@ async function main(): Promise<void> {
     minSeverity: cli.minSeverity,
   });
 
-  if (cli.writeBaselineFile) {
-    const saved = writeBaseline(cwd, report, cli.writeBaselineFile);
-    if (!cli.json && !cli.sarif && !cli.markdown && !cli.output) {
-      process.stderr.write(`Saved baseline to ${saved.path} (${saved.count} entry/entries).\n`);
-    }
-  }
-
-  if (cli.sarif) {
-    writeOutput(formatSarifReport(report, customRules), cli.output);
-  } else if (cli.json) {
-    writeOutput(formatJsonReport(report), cli.output);
-  } else if (cli.markdown) {
-    writeOutput(formatMarkdownReport(report), cli.output);
-  } else {
-    const useColor = !cli.noColor && Boolean(process.stdout.isTTY) && !cli.output;
-    writeOutput(formatTextReport(report, useColor), cli.output);
-  }
-
-  if (failOn) {
-    const threshold = SEVERITY_RANK[failOn];
-    const breachedFindings = report.findings.some((f) => SEVERITY_RANK[f.severity] >= threshold);
-    const breachedGit = report.gitIssues.some((g) => SEVERITY_RANK[g.severity] >= threshold);
-    if (breachedFindings || breachedGit) {
-      process.exitCode = 1;
-    }
-  }
+  renderAndFinishScanReport(report, cli, cwd, customRules, failOn);
 }
 
 main().catch((err: unknown) => {

@@ -53,14 +53,19 @@ const FIXTURES = {
   vercel: "MockVercelTokenValue9876",
   databricks: ["dapi", "0123456789abcdef0123456789abcdef", "-2"].join(""),
   sentry: ["sntryu", "0123456789abcdef".repeat(4)].join("_"),
+  cohere: ["MockCohere", "SecretKey", "0123456789AbCdEfGhIj1"].join(""),
+  mistral: ["MockMistral", "SecretKey", "0123456789Ab"].join(""),
+  deepgram: `${"0123456789abcdef".repeat(2)}01234567`,
+  planetscale: ["pscale", "pw", "MockPlanetScaleDbPass0123456789abcdef"].join("_"),
+  neon: ["napi", "MockNeonPostgresApiKey0123456789abcdef0123456789AbCd"].join("_"),
   jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
   pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 40 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(40);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(40);
+  it("exports 45 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(45);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(45);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -205,10 +210,26 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ["resend-api-key", FIXTURES.resend],
     ["databricks-pat", FIXTURES.databricks],
     ["sentry-auth-token", FIXTURES.sentry],
+    ["planetscale-password", FIXTURES.planetscale],
+    ["neon-api-key", FIXTURES.neon],
   ])("independently matches %s with zero plaintext leak in preview", (expectedId, token) => {
     const res = scanText(`TOKEN=${token}`, { file: "a.txt", source: "git-repo" });
     expect(res.some((r) => r.id === expectedId)).toBe(true);
     expect(JSON.stringify(res)).not.toContain(token);
+  });
+
+  it("matches env-paired Cohere, Mistral AI, and Deepgram keys cleanly", () => {
+    const sample = [
+      `COHERE_API_KEY=${FIXTURES.cohere}`,
+      `MISTRAL_API_KEY="${FIXTURES.mistral}"`,
+      `DEEPGRAM_API_KEY=${FIXTURES.deepgram}`,
+    ].join("\n");
+    const res = scanText(sample, { file: ".env", source: "dotenv" });
+    const ids = res.map((r) => r.id);
+    expect(ids).toEqual(["cohere-api-key", "mistral-api-key", "deepgram-api-key"]);
+    for (const raw of [FIXTURES.cohere, FIXTURES.mistral, FIXTURES.deepgram]) {
+      expect(JSON.stringify(res)).not.toContain(raw);
+    }
   });
 
   it("extracts DB URI password span accurately even when username equals password", () => {

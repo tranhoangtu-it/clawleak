@@ -1,0 +1,86 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { scanGitHistory, scanWorkspace } from "../src/index.js";
+
+const CLI_PATH = path.resolve(process.cwd(), "dist", "cli.cjs");
+const tempDirs: string[] = [];
+
+function makeTempRepo(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawleak-history-"));
+  tempDirs.push(dir);
+  execFileSync("git", ["init"], { cwd: dir, stdio: "ignore" });
+  return dir;
+}
+
+function gitCommit(cwd: string, msg: string): void {
+  execFileSync("git", ["add", "-f", "-A"], { cwd, stdio: "ignore" });
+  execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=Tran Hoang Tu",
+      "-c",
+      "user.email=tranhoangtu.it@gmail.com",
+      "commit",
+      "-m",
+      msg,
+    ],
+    { cwd, stdio: "ignore" },
+  );
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0, tempDirs.length)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("v1.3.0 git commit history scanner", () => {
+  it("catches secrets committed and later deleted from working tree with masked output", () => {
+    const repo = makeTempRepo();
+    const leaked = ["sk-ant", "api03", "HistoryLeakSecretKey0123456789AbCd"].join("-");
+    const settingsPath = path.join(repo, ".claude", "settings.local.json");
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+    fs.writeFileSync(
+      settingsPath,
+      `${JSON.stringify({ permissions: { allow: [`Bash(ANTHROPIC_API_KEY=${leaked} npm test)`] } }, null, 2)}\n`,
+    );
+    gitCommit(repo, "commit leaked claude settings");
+
+    fs.rmSync(path.join(repo, ".claude"), { recursive: true, force: true });
+    fs.writeFileSync(path.join(repo, "README.md"), "# clean repo\n");
+    gitCommit(repo, "remove leaked claude settings");
+
+    const worktreeReport = scanWorkspace({ cwd: repo, repoOnly: true, noBaseline: true });
+    expect(worktreeReport.findings).toHaveLength(0);
+
+    const historyReport = scanGitHistory({ cwd: repo, noBaseline: true });
+    expect(historyReport.findings.some((f) => f.id === "anthropic-api-key")).toBe(true);
+    const finding = historyReport.findings.find((f) => f.id === "anthropic-api-key");
+    expect(finding?.file).toMatch(/^[0-9a-f]{8}:\.claude\/settings\.local\.json$/);
+    expect(finding?.relPath).toBe(".claude/settings.local.json");
+    expect(finding?.line).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(historyReport)).not.toContain(leaked);
+
+    const cliRun = spawnSync(
+      "node",
+      [CLI_PATH, "history", "--cwd", repo, "--max-commits", "10", "--json", "--fail-on", "high"],
+      { encoding: "utf-8" },
+    );
+    expect(cliRun.status).toBe(1);
+    expect(cliRun.stdout).not.toContain(leaked);
+    const parsed = JSON.parse(cliRun.stdout) as { findings: Array<{ id: string }> };
+    expect(parsed.findings.some((f) => f.id === "anthropic-api-key")).toBe(true);
+  });
+
+  it("handles repositories without commits gracefully and rejects invalid maxCommits", () => {
+    const emptyRepo = makeTempRepo();
+    const clean = scanGitHistory({ cwd: emptyRepo, noBaseline: true });
+    expect(clean.findings).toHaveLength(0);
+    expect(clean.filesScanned).toBe(0);
+    expect(() => scanGitHistory({ cwd: emptyRepo, maxCommits: 0 })).toThrow(/maxCommits/);
+  });
+});

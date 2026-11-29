@@ -16,6 +16,7 @@ export {
 export { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 export { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";
 export { evaluateHookPayload, installGuards } from "./guard.js";
+export { scanGitHistory } from "./history.js";
 export {
   formatBadgeJson,
   formatJsonReport,
@@ -47,6 +48,7 @@ export {
   type GitExposureIssue,
   type GuardInstallOptions,
   type GuardInstallResult,
+  type HistoryScanOptions,
   type HookEvaluation,
   type HygieneScore,
   type ScanOptions,

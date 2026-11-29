@@ -92,6 +92,18 @@ export interface ScanOptions {
   maxFileSizeBytes?: number;
 }
 
+export interface HistoryScanOptions {
+  cwd?: string;
+  range?: string;
+  maxCommits?: number;
+  ignoreRules?: string[];
+  rulesFile?: string;
+  customRules?: SecretRule[];
+  baselineFile?: string;
+  noBaseline?: boolean;
+  minSeverity?: Severity;
+}
+
 export interface ScanReport {
   version: string;
   scannedAt: string;
