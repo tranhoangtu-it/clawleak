@@ -15,7 +15,7 @@ import {
   formatSarifReport,
   formatTextReport,
 } from "./reporters.js";
-import { BUILTIN_RULES, VALID_RULE_CATEGORIES, filterRules } from "./rules.js";
+import { BUILTIN_RULES, VALID_RULE_CATEGORIES, filterRules, summarizeRules } from "./rules.js";
 import { TOOL_VERSION, loadCustomRules, scanWorkspace } from "./scanner.js";
 import {
   type AgentSource,
@@ -96,7 +96,7 @@ function helpText(): string {
     "  clawleak guard check-stdin               Evaluate Claude Code hook stdin payload",
     "  clawleak doctor [options]                Audit hooks, .gitignore hygiene & key permissions",
     "  clawleak init [options]                  Bootstrap .clawleakignore and optional rules/baseline",
-    "  clawleak rules [--category c] [-q s]     List secret detection rules (built-in + custom)",
+    "  clawleak rules [--category c] [--stats] List secret detection rules (built-in + custom)",
     "  clawleak badge [--json]                  Output shields.io hygiene score badge",
     "",
     "Scan & Output Options:",
@@ -112,6 +112,7 @@ function helpText(): string {
     "      --category <cat>      Filter 'rules' by category (ai-llm|cloud-vcs|infra-auth|agent-config)",
     "      --severity <lvl>      Filter 'rules' by severity (critical|high|medium|low)",
     "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
+    "      --stats               Summarize 'rules' totals by severity and category",
     "      --rules <file>        Load custom regex rules JSON (default: .clawleak.rules.json)",
     "      --baseline <file>     Suppress known findings in baseline JSON (.clawleak-baseline.json)",
     "      --write-baseline <f>  Save current findings snapshot into a baseline JSON file",
@@ -194,6 +195,7 @@ interface ParsedCli {
   ruleCategory?: RuleCategory;
   ruleSeverity?: Severity;
   ruleQuery?: string;
+  stats: boolean;
   json: boolean;
   sarif: boolean;
   markdown: boolean;
@@ -227,6 +229,7 @@ function parseArgs(argv: string[]): ParsedCli {
     agentsOnly: false,
     repoOnly: false,
     staged: false,
+    stats: false,
     json: false,
     sarif: false,
     markdown: false,
@@ -338,6 +341,8 @@ function parseArgs(argv: string[]): ParsedCli {
     } else if (arg === "-q" || arg === "--search") {
       parsed.ruleQuery = readNextArg(argv, i, arg);
       i++;
+    } else if (arg === "--stats") {
+      parsed.stats = true;
     } else if (arg === "--format") {
       const fmt = parseOutputFormat(readNextArg(argv, i, arg), arg);
       parsed.json = fmt === "json";
@@ -480,6 +485,20 @@ async function main(): Promise<void> {
       severity: cli.ruleSeverity,
       query: cli.ruleQuery,
     });
+    if (cli.stats) {
+      const summary = summarizeRules(allRules);
+      if (cli.json) {
+        writeOutput(`${JSON.stringify(summary, null, 2)}\n`, cli.output);
+      } else {
+        const lines = [
+          `Rule coverage: ${summary.total} rule(s) across ${summary.providers} provider(s)`,
+          `  Severity : critical=${summary.bySeverity.critical}, high=${summary.bySeverity.high}, medium=${summary.bySeverity.medium}, low=${summary.bySeverity.low}`,
+          `  Category : ai-llm=${summary.byCategory["ai-llm"]}, cloud-vcs=${summary.byCategory["cloud-vcs"]}, infra-auth=${summary.byCategory["infra-auth"]}, agent-config=${summary.byCategory["agent-config"]}`,
+        ];
+        writeOutput(`${lines.join("\n")}\n`, cli.output);
+      }
+      return;
+    }
     if (cli.json) {
       const payload = allRules.map((r) => ({
         id: r.id,

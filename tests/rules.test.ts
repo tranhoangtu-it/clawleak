@@ -6,7 +6,7 @@ import {
   secretFingerprint,
   shannonEntropy,
 } from "../src/index.js";
-import { BUILTIN_RULES, filterRules } from "../src/rules.js";
+import { BUILTIN_RULES, filterRules, summarizeRules } from "../src/rules.js";
 
 // Assemble synthetic values dynamically so push-protection scanners never confuse fixtures with live keys.
 const FIXTURES = {
@@ -89,14 +89,19 @@ const FIXTURES = {
   airtablePat: ["patAbCdEf01234567", "0123456789abcdef".repeat(4)].join("."),
   clickupTok: ["pk", "12345678", "A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6"].join("_"),
   asanaPat: ["1/1204958172635401", "a1b2c3d4e5f60718293a4b5c6d7e8f90"].join(":"),
+  voyageKey: ["pa", "MockVoyageAiKeyValue0123456789AbCdEfGh"].join("-"),
+  twilioKey: ["SK", "a1b2c3d4e5f60718293a4b5c6d7e8f90"].join(""),
+  mailgunKey: ["key", "a1b2c3d4e5f60718293a4b5c6d7e8f90"].join("-"),
+  launchDarklyKey: ["sdk", "a1b2c3d4", "e5f6", "4789", "abcd", "0123456789ef"].join("-"),
+  squareTok: ["sq0atp", "MockSquareTok012345678"].join("-"),
   jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
   pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 70 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(70);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(70);
+  it("exports 75 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(75);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(75);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -283,6 +288,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ["airtable-pat", FIXTURES.airtablePat],
     ["clickup-personal-token", FIXTURES.clickupTok],
     ["asana-pat", FIXTURES.asanaPat],
+    ["voyage-api-key", FIXTURES.voyageKey],
+    ["twilio-api-key", FIXTURES.twilioKey],
+    ["mailgun-api-key", FIXTURES.mailgunKey],
+    ["launchdarkly-sdk-key", FIXTURES.launchDarklyKey],
+    ["square-access-token", FIXTURES.squareTok],
   ])("independently matches %s with zero plaintext leak in preview", (expectedId, token) => {
     const res = scanText(`TOKEN=${token}`, { file: "a.txt", source: "git-repo" });
     expect(res.some((r) => r.id === expectedId)).toBe(true);
@@ -412,5 +422,23 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     });
     expect(ignored).toHaveLength(1);
     expect(ignored[0]?.id).toBe("slack-webhook");
+  });
+
+  it("summarizes rule counts by severity, category, and distinct providers", () => {
+    const summary = summarizeRules(BUILTIN_RULES);
+    expect(summary.total).toBe(75);
+    expect(summary.providers).toBeGreaterThanOrEqual(50);
+    expect(
+      summary.bySeverity.critical +
+        summary.bySeverity.high +
+        summary.bySeverity.medium +
+        summary.bySeverity.low,
+    ).toBe(75);
+    expect(
+      summary.byCategory["ai-llm"] +
+        summary.byCategory["cloud-vcs"] +
+        summary.byCategory["infra-auth"] +
+        summary.byCategory["agent-config"],
+    ).toBe(75);
   });
 });

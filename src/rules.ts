@@ -7,6 +7,43 @@ export const VALID_RULE_CATEGORIES: ReadonlySet<RuleCategory> = new Set([
   "agent-config",
 ]);
 
+export interface RulesSummary {
+  total: number;
+  providers: number;
+  bySeverity: Record<Severity, number>;
+  byCategory: Record<RuleCategory, number>;
+}
+
+/**
+ * Summarize rule coverage counts by severity, category, and distinct provider.
+ */
+export function summarizeRules(rules: SecretRule[]): RulesSummary {
+  const bySeverity: Record<Severity, number> = {
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+  };
+  const byCategory: Record<RuleCategory, number> = {
+    "ai-llm": 0,
+    "cloud-vcs": 0,
+    "infra-auth": 0,
+    "agent-config": 0,
+  };
+  const providers = new Set<string>();
+  for (const r of rules) {
+    bySeverity[r.severity]++;
+    byCategory[r.category]++;
+    providers.add(r.provider);
+  }
+  return {
+    total: rules.length,
+    providers: providers.size,
+    bySeverity,
+    byCategory,
+  };
+}
+
 export function filterRules(
   rules: SecretRule[],
   options: { category?: RuleCategory; query?: string; severity?: Severity } = {},
@@ -809,5 +846,59 @@ export const BUILTIN_RULES: SecretRule[] = [
     pattern: /\b[12]\/[0-9]{10,20}(?:\/[0-9]{10,20})?:[a-f0-9]{32}\b/g,
     minEntropy: 3.2,
     redactionTag: "ASANA_PAT",
+  },
+  {
+    id: "voyage-api-key",
+    name: "Voyage AI API Key",
+    provider: "Voyage AI",
+    severity: "high",
+    category: "ai-llm",
+    description: "Voyage AI embeddings and reranker API key (pa-*).",
+    pattern: /\bpa-[A-Za-z0-9_-]{36,}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "VOYAGE_API_KEY",
+  },
+  {
+    id: "twilio-api-key",
+    name: "Twilio API Key SID",
+    provider: "Twilio",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Twilio API key SID identifier (SK*).",
+    pattern: /\bSK[0-9a-f]{32}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "TWILIO_API_KEY",
+  },
+  {
+    id: "mailgun-api-key",
+    name: "Mailgun Private API Key",
+    provider: "Mailgun",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Mailgun email delivery private API key (key-*).",
+    pattern: /\bkey-[0-9a-f]{32}\b/g,
+    minEntropy: 3.2,
+    redactionTag: "MAILGUN_API_KEY",
+  },
+  {
+    id: "launchdarkly-sdk-key",
+    name: "LaunchDarkly Server SDK Key",
+    provider: "LaunchDarkly",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "LaunchDarkly server-side feature flag SDK key (sdk-*).",
+    pattern: /\bsdk-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\b/gi,
+    redactionTag: "LAUNCHDARKLY_SDK_KEY",
+  },
+  {
+    id: "square-access-token",
+    name: "Square Access Token / OAuth Secret",
+    provider: "Square",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "Square personal access token or OAuth client secret (sq0atp-* / sq0csp-*).",
+    pattern: /\bsq0(?:atp-[A-Za-z0-9_-]{22}|csp-[A-Za-z0-9_-]{43})\b/g,
+    minEntropy: 3.3,
+    redactionTag: "SQUARE_TOKEN",
   },
 ];

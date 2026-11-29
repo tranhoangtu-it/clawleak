@@ -28,7 +28,13 @@ export {
   formatSarifReport,
   formatTextReport,
 } from "./reporters.js";
-export { BUILTIN_RULES, filterRules, VALID_RULE_CATEGORIES } from "./rules.js";
+export {
+  BUILTIN_RULES,
+  filterRules,
+  type RulesSummary,
+  summarizeRules,
+  VALID_RULE_CATEGORIES,
+} from "./rules.js";
 export {
   collectLineMatches,
   computeHygieneScore,
