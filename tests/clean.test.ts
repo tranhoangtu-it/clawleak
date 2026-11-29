@@ -143,4 +143,32 @@ describe("cleanFiles lossless JSON/JSONL/text redactor", () => {
     expect(applied.totalRedactions).toBe(1);
     expect(fs.existsSync(`${envPath}.clawleak.bak`)).toBe(false);
   });
+
+  it("restricts cleanFiles redaction when sources, agentsOnly, or repoOnly are specified", () => {
+    const { cwd, homeDir } = makeSandbox();
+    const cursorPath = path.join(cwd, ".cursor", "mcp.json");
+    fs.mkdirSync(path.dirname(cursorPath), { recursive: true });
+    fs.writeFileSync(
+      cursorPath,
+      JSON.stringify({ mcpServers: { gh: { env: { GITHUB_TOKEN: SYNTH_GH } } } }),
+    );
+    const envPath = path.join(cwd, ".env");
+    fs.writeFileSync(envPath, `OPENAI_API_KEY=${SYNTH_OPENAI}\n`);
+
+    const onlyCursor = cleanFiles({
+      cwd,
+      homeDir,
+      sources: ["cursor"],
+      write: true,
+      backup: false,
+    });
+    expect(onlyCursor.totalFilesModified).toBe(1);
+    expect(onlyCursor.results[0]?.source).toBe("cursor");
+    expect(fs.readFileSync(cursorPath, "utf-8")).not.toContain(SYNTH_GH);
+    expect(fs.readFileSync(envPath, "utf-8")).toContain(SYNTH_OPENAI);
+
+    const remainingDotenv = cleanFiles({ cwd, homeDir, sources: ["dotenv"], write: false });
+    expect(remainingDotenv.totalFilesModified).toBe(1);
+    expect(remainingDotenv.results[0]?.source).toBe("dotenv");
+  });
 });

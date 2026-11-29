@@ -130,6 +130,9 @@ export interface CleanOptions {
   cwd?: string;
   homeDir?: string;
   targets?: string[];
+  sources?: AgentSource[];
+  agentsOnly?: boolean;
+  repoOnly?: boolean;
   includeHome?: boolean;
   includeRepo?: boolean;
   write?: boolean;

@@ -104,14 +104,19 @@ const FIXTURES = {
   ].join("-"),
   sonarqubeTok: ["squ", "0123456789abcdef0123456789abcdef01234567"].join("_"),
   mapboxTok: ["sk.eyJMockMapboxPayload0123456789", "MockMapboxSig0123456789"].join("."),
+  heliconeKey: ["sk", "helicone", "a1b2c3d", "e4f5g6h", "i7j8k9l", "m0n1o2p"].join("-"),
+  langfuseKey: ["sk", "lf", "a1b2c3d4", "e5f6", "4789", "abcd", "0123456789ef"].join("-"),
+  firecrawlKey: ["fc", "a1b2c3d4e5f60718293a4b5c6d7e8f90"].join("-"),
+  browserbaseKey: ["bb", "live", "MockBrowserbaseKey0123456789AbCd"].join("_"),
+  apifyTok: ["apify", "api", "MockApifyTokenValue0123456789AbCdEf1"].join("_"),
   jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
   pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 80 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(80);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(80);
+  it("exports 85 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(85);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(85);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -308,6 +313,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ["age-secret-key", FIXTURES.ageKey],
     ["sonarqube-token", FIXTURES.sonarqubeTok],
     ["mapbox-secret-token", FIXTURES.mapboxTok],
+    ["helicone-api-key", FIXTURES.heliconeKey],
+    ["langfuse-secret-key", FIXTURES.langfuseKey],
+    ["firecrawl-api-key", FIXTURES.firecrawlKey],
+    ["browserbase-api-key", FIXTURES.browserbaseKey],
+    ["apify-api-token", FIXTURES.apifyTok],
   ])("independently matches %s with zero plaintext leak in preview", (expectedId, token) => {
     const res = scanText(`TOKEN=${token}`, { file: "a.txt", source: "git-repo" });
     expect(res.some((r) => r.id === expectedId)).toBe(true);
@@ -441,19 +451,29 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(80);
-    expect(summary.providers).toBeGreaterThanOrEqual(55);
+    expect(summary.total).toBe(85);
+    expect(summary.providers).toBeGreaterThanOrEqual(60);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(80);
+    ).toBe(85);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(80);
+    ).toBe(85);
+  });
+
+  it("rejects malformed or low-entropy lookalikes for new v1.11 detectors", () => {
+    const sample = [
+      "HELICONE=sk-helicone-aaaaaaa-aaaaaaa-aaaaaaa-aaaaaaa",
+      "FIRECRAWL=fc-nothexstring0123456789abcdefghij",
+      "APIFY=apify_api_tooshort123",
+      "BROWSERBASE=bb_live_short",
+    ].join("\n");
+    expect(scanText(sample, { file: ".env", source: "dotenv" })).toHaveLength(0);
   });
 });

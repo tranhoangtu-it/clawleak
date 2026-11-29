@@ -11,6 +11,7 @@ export {
   auditGitHygiene,
   classifyPathSource,
   discoverScanTargets,
+  filterTargetsBySource,
   parseAgentSources,
   RECOMMENDED_GITIGNORE_ENTRIES,
   VALID_AGENT_SOURCES,

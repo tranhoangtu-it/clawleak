@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { discoverScanTargets } from "./discovery.js";
+import { discoverScanTargets, filterTargetsBySource } from "./discovery.js";
 import { collectLineMatches, loadCustomRules, loadIgnoreConfig } from "./scanner.js";
 import type {
   AgentSource,
@@ -213,13 +213,19 @@ export function cleanFiles(options: CleanOptions = {}): CleanReport {
   const backup = options.backup !== false;
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
   const customRules = options.customRules ?? loadCustomRules(cwd, options.rulesFile);
-  const targets = discoverScanTargets({
-    cwd: options.cwd,
-    homeDir: options.homeDir,
-    targets: options.targets,
-    includeHome: options.includeHome,
-    includeRepo: options.includeRepo,
-  });
+  const targets = filterTargetsBySource(
+    discoverScanTargets({
+      cwd: options.cwd,
+      homeDir: options.homeDir,
+      targets: options.targets,
+      sources: options.sources,
+      agentsOnly: options.agentsOnly,
+      repoOnly: options.repoOnly,
+      includeHome: options.includeHome,
+      includeRepo: options.includeRepo,
+    }),
+    options.sources,
+  );
 
   const results: CleanFileResult[] = [];
   let totalFilesModified = 0;

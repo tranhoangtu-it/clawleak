@@ -54,6 +54,20 @@ export function parseAgentSources(raw: string | string[]): AgentSource[] {
   return ordered;
 }
 
+/**
+ * Filter discovered targets to only the requested AI agent / repo source stores.
+ */
+export function filterTargetsBySource(
+  targets: ScanTarget[],
+  sources?: AgentSource[],
+): ScanTarget[] {
+  if (!sources || sources.length === 0) {
+    return targets;
+  }
+  const allowed = new Set<AgentSource>(sources);
+  return targets.filter((t) => allowed.has(t.source));
+}
+
 const SKIP_DIRS = new Set([
   ".git",
   "node_modules",

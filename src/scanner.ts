@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { filterFindingsByBaseline, loadBaseline } from "./baseline.js";
-import { auditGitHygiene, classifyPathSource, discoverScanTargets } from "./discovery.js";
+import {
+  auditGitHygiene,
+  classifyPathSource,
+  discoverScanTargets,
+  filterTargetsBySource,
+} from "./discovery.js";
 import { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";
 import { BUILTIN_RULES } from "./rules.js";
 import {
@@ -16,7 +21,7 @@ import {
   type Severity,
 } from "./types.js";
 
-export const TOOL_VERSION = "1.10.0";
+export const TOOL_VERSION = "1.11.0";
 const DEFAULT_MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024;
 const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
 
@@ -393,10 +398,7 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
   const maxBytes = options.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE_BYTES;
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
   const customRules = options.customRules ?? loadCustomRules(cwd, options.rulesFile);
-  const sourceFilter =
-    options.sources && options.sources.length > 0 ? new Set<AgentSource>(options.sources) : null;
-  const discovered = discoverScanTargets(options);
-  const targets = sourceFilter ? discovered.filter((t) => sourceFilter.has(t.source)) : discovered;
+  const targets = filterTargetsBySource(discoverScanTargets(options), options.sources);
 
   const countsByStore = new Map<AgentSource, number>();
   const allFindings: Finding[] = [];
@@ -469,6 +471,8 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
     countsBySource[f.source] = (countsBySource[f.source] ?? 0) + 1;
   }
 
+  const sourceFilter =
+    options.sources && options.sources.length > 0 ? new Set<AgentSource>(options.sources) : null;
   const rawGitIssues = options.targets && options.targets.length > 0 ? [] : auditGitHygiene(cwd);
   const gitIssues = sourceFilter
     ? rawGitIssues.filter((g) => sourceFilter.has(classifyPathSource(path.join(cwd, g.path))))

@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.10.0");
+    expect(ver.stdout.trim()).toBe("1.11.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -46,7 +46,7 @@ describe("clawleak compiled CLI E2E", () => {
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(80);
+    expect(parsed.count).toBe(85);
 
     const critRules = spawnSync(
       "node",
@@ -295,6 +295,41 @@ describe("clawleak compiled CLI E2E", () => {
     expect(badSrc.status).toBe(2);
     expect(badSrc.stderr).toContain("Invalid --source");
 
+    const cleanSkipDotenv = spawnSync(
+      "node",
+      [CLI_PATH, "clean", "--cwd", cwd, "--home", homeDir, "--source", "dotenv", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(cleanSkipDotenv.status).toBe(0);
+    expect(
+      (JSON.parse(cleanSkipDotenv.stdout) as { totalRedactions: number }).totalRedactions,
+    ).toBe(0);
+
+    const cleanCursor = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "clean",
+        "--cwd",
+        cwd,
+        "--home",
+        homeDir,
+        "--source",
+        "cursor",
+        "--write",
+        "--no-backup",
+        "--json",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(cleanCursor.status).toBe(0);
+    const cleanParsed = JSON.parse(cleanCursor.stdout) as {
+      totalFilesModified: number;
+      totalRedactions: number;
+    };
+    expect(cleanParsed.totalFilesModified).toBe(1);
+    expect(cleanParsed.totalRedactions).toBe(1);
+
     const statsJson = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats", "--json"], {
       encoding: "utf-8",
     });
@@ -305,13 +340,13 @@ describe("clawleak compiled CLI E2E", () => {
       bySeverity: Record<string, number>;
       byCategory: Record<string, number>;
     };
-    expect(statsPayload.total).toBe(81);
-    expect(statsPayload.providers).toBeGreaterThanOrEqual(55);
+    expect(statsPayload.total).toBe(86);
+    expect(statsPayload.providers).toBeGreaterThanOrEqual(60);
 
     const statsText = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats"], {
       encoding: "utf-8",
     });
     expect(statsText.status).toBe(0);
-    expect(statsText.stdout).toContain("Rule coverage: 81 rule(s) across");
+    expect(statsText.stdout).toContain("Rule coverage: 86 rule(s) across");
   });
 });
