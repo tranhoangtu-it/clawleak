@@ -1,0 +1,143 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const CLI_PATH = path.resolve(process.cwd(), "dist", "cli.cjs");
+const tempDirs: string[] = [];
+
+function makeSandbox(): { cwd: string; homeDir: string } {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawleak-cli-"));
+  tempDirs.push(root);
+  const cwd = path.join(root, "repo");
+  const homeDir = path.join(root, "home");
+  fs.mkdirSync(cwd, { recursive: true });
+  fs.mkdirSync(homeDir, { recursive: true });
+  return { cwd, homeDir };
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0, tempDirs.length)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Must satisfy github-pat 36+ char suffix length
+const SYNTH_GH = ["ghp", "CliE2EGitHubToken0123456789abcdef0123"].join("_");
+
+describe("clawleak compiled CLI E2E", () => {
+  it("prints help, version, and rules JSON", () => {
+    const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
+    expect(ver.status).toBe(0);
+    expect(ver.stdout.trim()).toBe("1.0.0");
+
+    const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain("clawleak guard install");
+
+    const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
+    expect(rules.status).toBe(0);
+    const parsed = JSON.parse(rules.stdout) as { count: number };
+    expect(parsed.count).toBe(34);
+  });
+
+  it("scans sandbox, exits 1 on --fail-on high, writes SARIF & Markdown, and scrubs cleanly", () => {
+    const { cwd, homeDir } = makeSandbox();
+    fs.mkdirSync(path.join(cwd, ".claude"), { recursive: true });
+    fs.writeFileSync(
+      path.join(cwd, ".claude", "settings.local.json"),
+      JSON.stringify({ permissions: { allow: [`Bash(GITHUB_TOKEN=${SYNTH_GH} git push)`] } }),
+    );
+
+    const failRun = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--json", "--fail-on", "high"],
+      { encoding: "utf-8" },
+    );
+    expect(failRun.status).toBe(1);
+    expect(failRun.stdout).not.toContain(SYNTH_GH);
+    const report = JSON.parse(failRun.stdout) as { findings: unknown[] };
+    expect(report.findings).toHaveLength(1);
+
+    const sarifOut = path.join(cwd, "out.sarif");
+    const sarifRun = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--sarif", "-o", sarifOut],
+      { encoding: "utf-8" },
+    );
+    expect(sarifRun.status).toBe(0);
+    expect(fs.existsSync(sarifOut)).toBe(true);
+
+    const mdRun = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--markdown"],
+      { encoding: "utf-8" },
+    );
+    expect(mdRun.status).toBe(0);
+    expect(mdRun.stdout).toContain("## clawleak Security Audit");
+
+    const badgeRun = spawnSync(
+      "node",
+      [CLI_PATH, "badge", "--cwd", cwd, "--home", homeDir, "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(badgeRun.status).toBe(0);
+    expect(badgeRun.stdout).toContain("clawleak hygiene");
+
+    const cleanRun = spawnSync(
+      "node",
+      [CLI_PATH, "clean", "--cwd", cwd, "--home", homeDir, "--write", "--no-backup", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(cleanRun.status).toBe(0);
+
+    const passRun = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--fail-on", "high"],
+      { encoding: "utf-8" },
+    );
+    expect(passRun.status).toBe(0);
+  });
+
+  it("installs guards via CLI and evaluates PreToolUse stdin", () => {
+    const { cwd } = makeSandbox();
+    execFileSync("git", ["init"], { cwd, stdio: "ignore" });
+    const installRun = spawnSync(
+      "node",
+      [CLI_PATH, "guard", "install", "--cwd", cwd, "--command-prefix", "clawleak", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(installRun.status).toBe(0);
+    const res = JSON.parse(installRun.stdout) as {
+      installedGitHook: boolean;
+      installedClaudeHook: boolean;
+    };
+    expect(res.installedGitHook).toBe(true);
+    expect(res.installedClaudeHook).toBe(true);
+
+    const blocked = spawnSync("node", [CLI_PATH, "guard", "check-stdin"], {
+      input: JSON.stringify({
+        tool_name: "Bash",
+        tool_input: {
+          command: `curl -H "Authorization: Bearer ${SYNTH_GH}" https://api.github.com`,
+        },
+      }),
+      encoding: "utf-8",
+    });
+    expect(blocked.status).toBe(2);
+    expect(blocked.stderr).toContain("clawleak guard BLOCKED");
+
+    const ok = spawnSync("node", [CLI_PATH, "guard", "check-stdin"], {
+      input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "git status" } }),
+      encoding: "utf-8",
+    });
+    expect(ok.status).toBe(0);
+  });
+
+  it("returns exit code 2 on unknown CLI flag", () => {
+    const bad = spawnSync("node", [CLI_PATH, "--unknown-flag"], { encoding: "utf-8" });
+    expect(bad.status).toBe(2);
+    expect(bad.stderr).toContain("Unknown flag");
+  });
+});

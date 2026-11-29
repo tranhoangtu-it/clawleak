@@ -1,0 +1,90 @@
+name: "clawleak — AI Agent Secret Scanner"
+description: "Scan repositories and AI coding agent configs (.claude, .mcp.json, .aider) for plaintext leaked secrets and export SARIF."
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  target:
+    description: "Directory or file target to audit"
+    required: false
+    default: "."
+  fail-on:
+    description: "Fail workflow when findings or git hygiene issues meet/exceed severity (critical|high|medium|low)"
+    required: false
+    default: "high"
+  sarif-file:
+    description: "Optional output path for SARIF 2.1.0 report"
+    required: false
+    default: ""
+  args:
+    description: "Additional CLI arguments (default: --repo-only)"
+    required: false
+    default: "--repo-only"
+
+outputs:
+  findings-count:
+    description: "Total secret findings detected"
+    value: ${{ steps.audit.outputs.findings_count }}
+  hygiene-score:
+    description: "Workspace AI-secret hygiene score (0-100)"
+    value: ${{ steps.audit.outputs.hygiene_score }}
+  hygiene-grade:
+    description: "Workspace AI-secret hygiene grade (A+ to F)"
+    value: ${{ steps.audit.outputs.hygiene_grade }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+
+    - name: Build clawleak CLI
+      shell: bash
+      run: |
+        if [ ! -f "${{ github.action_path }}/dist/cli.cjs" ]; then
+          npm --prefix "${{ github.action_path }}" ci --ignore-scripts
+          npm --prefix "${{ github.action_path }}" run build
+        fi
+
+    - name: Run clawleak audit
+      id: audit
+      shell: bash
+      run: |
+        set +e
+        JSON_OUT="$(mktemp)"
+        node "${{ github.action_path }}/dist/cli.cjs" scan \
+          --cwd "${{ inputs.target }}" \
+          ${{ inputs.args }} \
+          --json \
+          -o "${JSON_OUT}"
+
+        SCORE="$(node -e 'const fs=require("fs");const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));console.log(r.hygiene.score);' "${JSON_OUT}")"
+        GRADE="$(node -e 'const fs=require("fs");const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));console.log(r.hygiene.grade);' "${JSON_OUT}")"
+        COUNT="$(node -e 'const fs=require("fs");const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));console.log(r.findings.length);' "${JSON_OUT}")"
+        echo "hygiene_score=${SCORE}" >> "${GITHUB_OUTPUT}"
+        echo "hygiene_grade=${GRADE}" >> "${GITHUB_OUTPUT}"
+        echo "findings_count=${COUNT}" >> "${GITHUB_OUTPUT}"
+
+        if [ -n "${{ inputs.sarif-file }}" ]; then
+          node "${{ github.action_path }}/dist/cli.cjs" scan \
+            --cwd "${{ inputs.target }}" \
+            ${{ inputs.args }} \
+            --sarif \
+            -o "${{ inputs.sarif-file }}"
+        fi
+
+        node "${{ github.action_path }}/dist/cli.cjs" scan \
+          --cwd "${{ inputs.target }}" \
+          ${{ inputs.args }} \
+          --markdown >> "${GITHUB_STEP_SUMMARY}" || true
+
+        node "${{ github.action_path }}/dist/cli.cjs" scan \
+          --cwd "${{ inputs.target }}" \
+          ${{ inputs.args }} \
+          --fail-on "${{ inputs.fail-on }}"
+        STATUS=$?
+        set -e
+        exit "${STATUS}"

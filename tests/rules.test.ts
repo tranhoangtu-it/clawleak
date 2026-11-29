@@ -1,0 +1,304 @@
+import { describe, expect, it } from "vitest";
+import {
+  classifyPathSource,
+  maskSecret,
+  scanText,
+  secretFingerprint,
+  shannonEntropy,
+} from "../src/index.js";
+import { BUILTIN_RULES } from "../src/rules.js";
+
+// Assemble synthetic values dynamically so push-protection scanners never confuse fixtures with live keys.
+const FIXTURES = {
+  anthropic: ["sk-ant", "api03", "MockUnitTestSecretKey0123456789AbCd"].join("-"),
+  openaiProj: ["sk", "proj", "MockUnitTestOpenAIKey0123456789AbCd"].join("-"),
+  openaiLegacy: ["sk", "0123456789abcdefghijT3BlbkFJabcdefghij0123456789"].join("-"),
+  gemini: ["AIza", "SyMockGeminiKey0123456789abcdefghij"].join(""),
+  hf: ["hf", "MockUnitTestHuggingFace0123456789Ab"].join("_"),
+  groq: ["gsk", "MockUnitTestGroqSecret0123456789abcdefghij"].join("_"),
+  openrouter: ["sk-or-v1", "0123456789abcdef".repeat(4)].join("-"),
+  pplx: ["pplx", "MockUnitTestPerplexitySecret0123456789Ab"].join("-"),
+  replicate: ["r8", "MockUnitTestReplicate0123456789abcde"].join("_"),
+  xai: ["xai", "MockUnitTestXaiGrokSecret0123456789abcdef01"].join("-"),
+  awsAccess: ["AKIA", "7A9B2C4D6E8F1G3H"].join(""),
+  awsSecret: ["wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYMockSecret"].join("/"),
+  ghPat: ["ghp", "MockUnitTestGitHubToken0123456789abcdef"].join("_"),
+  gitlabPat: ["glpat", "MockUnitTestGitLab012345"].join("-"),
+  slackTok: ["xoxb", "123456789012", "987654321098", "MockSlackToken9988"].join("-"),
+  slackHook: [
+    "https://hooks.slack.com/services/",
+    "T94A82B19/",
+    "B73C19D42/",
+    "MockWebhookSecretA1b2C3d4",
+  ].join(""),
+  stripeLive: ["sk", "live", "MockUnitTestStripeKey01234567"].join("_"),
+  npmTok: ["npm", "MockUnitTestNpmTok0123456789abcdefgh"].join("_"),
+  pypiTok: ["pypi", "AgEIcHlwaS5vcmcMockPypiPayload0123456789abcdef0123456789"].join("-"),
+  supabaseTok: ["sbp", "0123456789abcdef0123456789abcdef01234567"].join("_"),
+  linearKey: ["lin_api", "MockUnitTestLinearKey0123456789abcdef012"].join("_"),
+  sendgrid: ["SG", "MockUnitTestPartOne012", "MockUnitTestPartTwo0123456789abcdef01"].join("."),
+  telegram: "123456789:AAMockUnitTestTelegramBotSecret0123",
+  discordHook: [
+    "https://discord.com/api/webhooks/",
+    "123456789012345678/",
+    "MockUnitTestDiscordWebhookSecret0123456789abcdefghijklmnopqr",
+  ].join(""),
+  doppler: ["dp.st", "prd", "MockUnitTestDopplerToken0123456789"].join("."),
+  vault: ["hvs", "MockUnitTestVaultToken01234567"].join("."),
+  postman: ["PMAK", "0123456789abcdef01234567", "0123456789abcdef0123456789abcdef01"].join("-"),
+  cfTok: "MockCloudflareToken0123456789abcdefghijk",
+  jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1c2VyXzEyMyJ9", "MockJwtSignature0123456789"].join("."),
+  pemHeader: ["-----BEGIN ", "RSA PRIVATE KEY", "-----"].join(""),
+};
+
+describe("BUILTIN_RULES, masking, entropy & classification", () => {
+  it("exports 34 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(34);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(34);
+  });
+
+  it("masks short, medium, and long secrets without exposing full tokens", () => {
+    expect(maskSecret("short")).toBe("****");
+    expect(maskSecret("12345678")).toBe("****");
+    expect(maskSecret("abcd1234ef")).toBe("abc****4ef");
+    const masked = maskSecret(FIXTURES.anthropic);
+    expect(masked).toContain("****");
+    expect(masked).not.toContain("MockUnitTest");
+    expect(masked.length).toBeLessThan(20);
+  });
+
+  it("produces deterministic 12-char fingerprints per rule and secret", () => {
+    const a = secretFingerprint("anthropic-api-key", FIXTURES.anthropic);
+    const b = secretFingerprint("anthropic-api-key", FIXTURES.anthropic);
+    const c = secretFingerprint("openai-api-key", FIXTURES.anthropic);
+    expect(a).toHaveLength(12);
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+  });
+
+  it("computes Shannon entropy accurately for uniform vs random strings", () => {
+    expect(shannonEntropy("")).toBe(0);
+    expect(shannonEntropy("aaaaaaaaaa")).toBe(0);
+    expect(shannonEntropy(FIXTURES.anthropic)).toBeGreaterThan(3.5);
+  });
+
+  it("detects every AI & LLM provider token without emitting plaintext", () => {
+    const sample = [
+      `ANTHROPIC=${FIXTURES.anthropic}`,
+      `OPENAI=${FIXTURES.openaiProj}`,
+      `LEGACY=${FIXTURES.openaiLegacy}`,
+      `GEMINI=${FIXTURES.gemini}`,
+      `HF=${FIXTURES.hf}`,
+      `GROQ=${FIXTURES.groq}`,
+      `OR=${FIXTURES.openrouter}`,
+      `PPLX=${FIXTURES.pplx}`,
+      `REP=${FIXTURES.replicate}`,
+      `XAI=${FIXTURES.xai}`,
+    ].join("\n");
+
+    const findings = scanText(sample, { file: "session.jsonl", source: "claude-code" });
+    const ids = new Set(findings.map((f) => f.id));
+    for (const id of [
+      "anthropic-api-key",
+      "openai-api-key",
+      "google-gemini-key",
+      "huggingface-token",
+      "groq-api-key",
+      "openrouter-api-key",
+      "perplexity-api-key",
+      "replicate-api-token",
+      "xai-api-key",
+    ]) {
+      expect(ids.has(id)).toBe(true);
+    }
+
+    const dumped = JSON.stringify(findings);
+    for (const raw of [FIXTURES.anthropic, FIXTURES.openaiProj, FIXTURES.gemini, FIXTURES.groq]) {
+      expect(dumped).not.toContain(raw);
+    }
+  });
+
+  it("detects cloud, VCS, SaaS, and infra secrets", () => {
+    const sample = [
+      `AWS_ACCESS_KEY_ID=${FIXTURES.awsAccess}`,
+      `AWS_SECRET_ACCESS_KEY=${FIXTURES.awsSecret}`,
+      `GH=${FIXTURES.ghPat}`,
+      `GL=${FIXTURES.gitlabPat}`,
+      `SL=${FIXTURES.slackTok}`,
+      `SLW=${FIXTURES.slackHook}`,
+      `ST=${FIXTURES.stripeLive}`,
+      `NPM=${FIXTURES.npmTok}`,
+      `PYPI=${FIXTURES.pypiTok}`,
+      `SUP=${FIXTURES.supabaseTok}`,
+      `LIN=${FIXTURES.linearKey}`,
+      `SG=${FIXTURES.sendgrid}`,
+      `TG=${FIXTURES.telegram}`,
+      `DC=${FIXTURES.discordHook}`,
+      `DP=${FIXTURES.doppler}`,
+      `VA=${FIXTURES.vault}`,
+      `PM=${FIXTURES.postman}`,
+      `CLOUDFLARE_API_TOKEN="${FIXTURES.cfTok}"`,
+      `DB="postgres://admin:ProdPass9876!@db.internal:5432/app"`,
+      `AUTH="Authorization: Bearer ${FIXTURES.jwt}"`,
+      FIXTURES.pemHeader,
+    ].join("\n");
+
+    const findings = scanText(sample, { file: "transcript.jsonl", source: "codex" });
+    const ids = new Set(findings.map((f) => f.id));
+
+    const expected = [
+      "aws-access-key-id",
+      "aws-secret-access-key",
+      "github-pat",
+      "gitlab-pat",
+      "slack-token",
+      "slack-webhook",
+      "stripe-live-key",
+      "npm-access-token",
+      "pypi-upload-token",
+      "supabase-access-token",
+      "linear-api-key",
+      "sendgrid-api-key",
+      "telegram-bot-token",
+      "discord-webhook",
+      "doppler-service-token",
+      "vault-token",
+      "postman-api-key",
+      "cloudflare-api-token",
+      "database-connection-uri",
+      "jwt-bearer-token",
+      "private-key-pem",
+    ];
+    expect(expected.filter((id) => !ids.has(id))).toEqual([]);
+  });
+
+  it.each([
+    ["anthropic-api-key", FIXTURES.anthropic],
+    ["openai-api-key", FIXTURES.openaiProj],
+    ["google-gemini-key", FIXTURES.gemini],
+    ["github-pat", FIXTURES.ghPat],
+    ["stripe-live-key", FIXTURES.stripeLive],
+    ["slack-token", FIXTURES.slackTok],
+    ["supabase-access-token", FIXTURES.supabaseTok],
+    ["linear-api-key", FIXTURES.linearKey],
+    ["sendgrid-api-key", FIXTURES.sendgrid],
+    ["telegram-bot-token", FIXTURES.telegram],
+    ["doppler-service-token", FIXTURES.doppler],
+    ["vault-token", FIXTURES.vault],
+    ["postman-api-key", FIXTURES.postman],
+    ["npm-access-token", FIXTURES.npmTok],
+    ["pypi-upload-token", FIXTURES.pypiTok],
+    ["huggingface-token", FIXTURES.hf],
+    ["groq-api-key", FIXTURES.groq],
+    ["openrouter-api-key", FIXTURES.openrouter],
+    ["perplexity-api-key", FIXTURES.pplx],
+    ["replicate-api-token", FIXTURES.replicate],
+    ["xai-api-key", FIXTURES.xai],
+  ])("independently matches %s with zero plaintext leak in preview", (expectedId, token) => {
+    const res = scanText(`TOKEN=${token}`, { file: "a.txt", source: "git-repo" });
+    expect(res.some((r) => r.id === expectedId)).toBe(true);
+    expect(JSON.stringify(res)).not.toContain(token);
+  });
+
+  it("extracts DB URI password span accurately even when username equals password", () => {
+    const uri = "postgresql://sameuser9:sameuser9@localhost:5432/prod";
+    const findings = scanText(uri, { file: ".env", source: "dotenv" });
+    const db = findings.find((f) => f.id === "database-connection-uri");
+    expect(db).toBeDefined();
+    expect(db?.column).toBe(24);
+  });
+
+  it("detects Claude settings.local.json Bash(...) rules without duplicate span noise", () => {
+    const claudeLocal = JSON.stringify({
+      permissions: {
+        allow: [
+          "Bash(PGPASSWORD=ProdDbSecret9988 psql -h prod.example.net -U postgres)",
+          `Bash(ANTHROPIC_API_KEY=${FIXTURES.anthropic} node run.js)`,
+        ],
+      },
+    });
+    const findings = scanText(claudeLocal, {
+      file: ".claude/settings.local.json",
+      relPath: ".claude/settings.local.json",
+      source: "claude-code",
+    });
+    expect(findings).toHaveLength(2);
+    expect(findings.map((f) => f.id)).toEqual([
+      "claude-bash-permission-secret",
+      "anthropic-api-key",
+    ]);
+  });
+
+  it("detects inline sshpass, curl -u, and MYSQL_PWD in agent transcripts", () => {
+    const line =
+      "MYSQL_PWD=SqlLeak1234 && sshpass -p SshLeak5678 ssh root@host && curl -u svc:CurlLeak9012 https://x";
+    const findings = scanText(line, { file: "~/.codex/sessions/r.jsonl", source: "codex" });
+    expect(findings.map((f) => f.id)).toEqual([
+      "inline-shell-env-password",
+      "inline-curl-sshpass-auth",
+      "inline-curl-sshpass-auth",
+    ]);
+  });
+
+  it("filters low-entropy values when rule enforces minEntropy", () => {
+    const lowEntropy = [
+      'AWS_SECRET_ACCESS_KEY="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"',
+      '{"mcpServers":{"x":{"env":{"MY_API_KEY":"AbcAbcAbcAbcAbcAbc"}}}}',
+    ].join("\n");
+    const findings = scanText(lowEntropy, {
+      file: ".mcp.json",
+      relPath: ".mcp.json",
+      source: "cursor",
+    });
+    expect(findings).toHaveLength(0);
+  });
+
+  it("suppresses placeholders, env templates, and [REDACTED:...] markers", () => {
+    const safeSample = [
+      '{"mcpServers":{"gh":{"env":{"GITHUB_TOKEN":"${GITHUB_TOKEN}","OPENAI_API_KEY":"your_openai_api_key_here","PASSWORD":"[REDACTED:DB_PASSWORD]","SECRET_KEY":"<YOUR_SECRET_TOKEN>","API_KEY":"env:MY_KEY","DB_PASSWORD":"{{DB_PASS}}"}}}}',
+      "PGPASSWORD=$PGPASSWORD psql -h localhost",
+      "postgres://user:password@localhost:5432/dev",
+      "CLOUDFLARE_API_TOKEN=xxxxxxxx_replace_me_placeholder_00000000",
+    ].join("\n");
+
+    const findings = scanText(safeSample, {
+      file: ".mcp.json",
+      relPath: ".mcp.json",
+      source: "cursor",
+    });
+    expect(findings).toHaveLength(0);
+  });
+
+  it("classifies paths into expected AI agent stores", () => {
+    expect(classifyPathSource("/repo/.claude/settings.local.json")).toBe("claude-code");
+    expect(classifyPathSource("/home/u/.codex/sessions/a.jsonl")).toBe("codex");
+    expect(classifyPathSource("/home/u/.gemini/settings.json")).toBe("gemini-cli");
+    expect(classifyPathSource("/repo/.cursor/mcp.json")).toBe("cursor");
+    expect(classifyPathSource("/repo/.windsurf/mcp.json")).toBe("windsurf");
+    expect(classifyPathSource("/repo/.vscode/mcp.json")).toBe("vscode-mcp");
+    expect(classifyPathSource("/home/u/Claude/claude_desktop_config.json")).toBe("claude-desktop");
+    expect(classifyPathSource("/repo/opencode.json")).toBe("opencode");
+    expect(classifyPathSource("/repo/.aider.chat.history.md")).toBe("aider");
+    expect(classifyPathSource("/repo/.env.production")).toBe("dotenv");
+    expect(classifyPathSource("/repo/src/app.ts")).toBe("git-repo");
+  });
+
+  it("honors ignoreRuleIds and minSeverity filters in scanText", () => {
+    const content = `SLACK=${FIXTURES.slackHook}\nANTHROPIC=${FIXTURES.anthropic}\n`;
+    const onlyCritical = scanText(content, {
+      file: "a.txt",
+      source: "git-repo",
+      minSeverity: "critical",
+    });
+    expect(onlyCritical).toHaveLength(1);
+    expect(onlyCritical[0]?.id).toBe("anthropic-api-key");
+
+    const ignored = scanText(content, {
+      file: "a.txt",
+      source: "git-repo",
+      ignoreRuleIds: new Set(["anthropic-api-key"]),
+    });
+    expect(ignored).toHaveLength(1);
+    expect(ignored[0]?.id).toBe("slack-webhook");
+  });
+});

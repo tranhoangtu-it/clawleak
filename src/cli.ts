@@ -1,0 +1,396 @@
+import fs from "node:fs";
+import path from "node:path";
+import { cleanFiles } from "./clean.js";
+import { evaluateHookPayload, installGuards } from "./guard.js";
+import {
+  formatBadgeJson,
+  formatJsonReport,
+  formatMarkdownReport,
+  formatSarifReport,
+  formatTextReport,
+} from "./reporters.js";
+import { BUILTIN_RULES } from "./rules.js";
+import { TOOL_VERSION, scanWorkspace } from "./scanner.js";
+import { SEVERITY_RANK, type Severity } from "./types.js";
+
+const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
+
+function parseSeverity(val: string | undefined, flagName: string): Severity {
+  if (!val || !VALID_SEVERITIES.has(val as Severity)) {
+    throw new Error(
+      `Invalid value '${val ?? ""}' for ${flagName}. Expected critical|high|medium|low.`,
+    );
+  }
+  return val as Severity;
+}
+
+function readNextArg(argv: string[], index: number, flag: string): string {
+  const val = argv[index + 1];
+  if (!val || val.startsWith("-")) {
+    throw new Error(`Missing value for flag ${flag}`);
+  }
+  return val;
+}
+
+function helpText(): string {
+  return [
+    `clawleak v${TOOL_VERSION} — Find, redact, and block leaked secrets in AI coding agents`,
+    "",
+    "Usage:",
+    "  clawleak [scan] [paths...] [options]     Scan local AI agent stores & repo files",
+    "  clawleak clean [paths...] [options]      Scrub secrets cleanly in JSON/JSONL/text",
+    "  clawleak guard install [options]         Harden .gitignore + Git & Claude Code hooks",
+    "  clawleak guard check-stdin               Evaluate Claude Code hook stdin payload",
+    "  clawleak rules [--json]                  List built-in secret detection rules",
+    "  clawleak badge [--json]                  Output shields.io hygiene score badge",
+    "",
+    "Scan & Output Options:",
+    "  -t, --target <path>       Specific file or directory to scan (repeatable)",
+    "      --cwd <dir>           Workspace directory to audit (default: process.cwd())",
+    "      --home <dir>          Override home directory for agent stores",
+    "      --agents-only         Audit AI agent stores only (skip general repo source files)",
+    "      --repo-only           Audit workspace files only (skip ~/.claude, ~/.codex, ~/.gemini)",
+    "      --staged              Scan Git staged files plus repo agent configs",
+    "      --min-severity <lvl>  Filter findings >= critical|high|medium|low",
+    "      --fail-on <lvl>       Exit 1 if findings or git exposures >= critical|high|medium|low",
+    "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
+    "      --json                Output structured JSON report (secrets always masked)",
+    "      --sarif               Output SARIF 2.1.0 for GitHub Code Scanning",
+    "      --markdown            Output Markdown summary",
+    "  -o, --output <file>       Write report output to a file",
+    "      --no-color            Disable ANSI colors",
+    "",
+    "Clean Options:",
+    "      --write, --apply      Apply redactions in place (default is dry-run)",
+    "      --no-backup           Skip writing .clawleak.bak backup files",
+    "",
+    "Guard Options:",
+    "      --no-git-hook         Skip installing .git/hooks/pre-commit",
+    "      --no-claude-hook      Skip installing .claude/settings.json PreToolUse hook",
+    "      --no-gitignore        Skip updating .gitignore",
+    "      --command-prefix <s>  Hook command prefix (default: npx --yes clawleak)",
+    "  -h, --help                Show help",
+    "  -v, --version             Show version",
+    "",
+  ].join("\n");
+}
+
+async function readStdin(): Promise<string> {
+  if (process.stdin.isTTY) {
+    return "";
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+  }
+  return Buffer.concat(chunks).toString("utf-8");
+}
+
+function writeOutput(text: string, outFile?: string): void {
+  if (outFile) {
+    const abs = path.resolve(outFile);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, text, "utf-8");
+    return;
+  }
+  process.stdout.write(text);
+}
+
+interface ParsedCli {
+  command: "scan" | "clean" | "guard" | "rules" | "badge" | "help" | "version";
+  subcommand?: string;
+  positionals: string[];
+  targets: string[];
+  cwd?: string;
+  homeDir?: string;
+  agentsOnly: boolean;
+  repoOnly: boolean;
+  staged: boolean;
+  json: boolean;
+  sarif: boolean;
+  markdown: boolean;
+  write: boolean;
+  backup: boolean;
+  noColor: boolean;
+  gitHook: boolean;
+  claudeHook: boolean;
+  gitignore: boolean;
+  commandPrefix?: string;
+  output?: string;
+  minSeverity?: Severity;
+  failOn?: Severity;
+  ignoreRules: string[];
+}
+
+function parseArgs(argv: string[]): ParsedCli {
+  const parsed: ParsedCli = {
+    command: "scan",
+    positionals: [],
+    targets: [],
+    agentsOnly: false,
+    repoOnly: false,
+    staged: false,
+    json: false,
+    sarif: false,
+    markdown: false,
+    write: false,
+    backup: true,
+    noColor: false,
+    gitHook: true,
+    claudeHook: true,
+    gitignore: true,
+    ignoreRules: [],
+  };
+
+  let i = 0;
+  const first = argv[0];
+  if (
+    first === "scan" ||
+    first === "clean" ||
+    first === "redact" ||
+    first === "guard" ||
+    first === "rules" ||
+    first === "badge"
+  ) {
+    parsed.command = first === "redact" ? "clean" : first;
+    i = 1;
+    if (parsed.command === "guard" && argv[1] && !argv[1].startsWith("-")) {
+      parsed.subcommand = argv[1];
+      i = 2;
+    }
+  }
+
+  for (; i < argv.length; i++) {
+    const arg = argv[i] ?? "";
+    if (arg === "-h" || arg === "--help") {
+      parsed.command = "help";
+      return parsed;
+    }
+    if (arg === "-v" || arg === "--version") {
+      parsed.command = "version";
+      return parsed;
+    }
+    if (arg === "-t" || arg === "--target") {
+      parsed.targets.push(readNextArg(argv, i, arg));
+      i++;
+    } else if (arg === "--cwd") {
+      parsed.cwd = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "--home") {
+      parsed.homeDir = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "-o" || arg === "--output") {
+      parsed.output = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "--min-severity") {
+      parsed.minSeverity = parseSeverity(readNextArg(argv, i, arg), arg);
+      i++;
+    } else if (arg === "--fail-on") {
+      parsed.failOn = parseSeverity(readNextArg(argv, i, arg), arg);
+      i++;
+    } else if (arg === "--ignore-rule") {
+      parsed.ignoreRules.push(readNextArg(argv, i, arg));
+      i++;
+    } else if (arg === "--command-prefix") {
+      parsed.commandPrefix = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "--agents-only") {
+      parsed.agentsOnly = true;
+    } else if (arg === "--repo-only") {
+      parsed.repoOnly = true;
+    } else if (arg === "--staged") {
+      parsed.staged = true;
+    } else if (arg === "--json") {
+      parsed.json = true;
+    } else if (arg === "--sarif") {
+      parsed.sarif = true;
+    } else if (arg === "--markdown") {
+      parsed.markdown = true;
+    } else if (arg === "--write" || arg === "--apply") {
+      parsed.write = true;
+    } else if (arg === "--dry-run") {
+      parsed.write = false;
+    } else if (arg === "--no-backup") {
+      parsed.backup = false;
+    } else if (arg === "--no-color") {
+      parsed.noColor = true;
+    } else if (arg === "--no-git-hook") {
+      parsed.gitHook = false;
+    } else if (arg === "--no-claude-hook") {
+      parsed.claudeHook = false;
+    } else if (arg === "--no-gitignore") {
+      parsed.gitignore = false;
+    } else if (arg.startsWith("-")) {
+      throw new Error(`Unknown flag: ${arg}`);
+    } else {
+      parsed.positionals.push(arg);
+    }
+  }
+  return parsed;
+}
+
+async function main(): Promise<void> {
+  const cli = parseArgs(process.argv.slice(2));
+  if (cli.command === "help") {
+    process.stdout.write(helpText());
+    return;
+  }
+  if (cli.command === "version") {
+    process.stdout.write(`${TOOL_VERSION}\n`);
+    return;
+  }
+
+  const combinedTargets = [...cli.targets, ...cli.positionals];
+
+  if (cli.command === "rules") {
+    if (cli.json) {
+      const payload = BUILTIN_RULES.map((r) => ({
+        id: r.id,
+        name: r.name,
+        provider: r.provider,
+        severity: r.severity,
+        category: r.category,
+        redactionTag: r.redactionTag,
+        description: r.description,
+      }));
+      writeOutput(
+        `${JSON.stringify({ count: payload.length, rules: payload }, null, 2)}\n`,
+        cli.output,
+      );
+    } else {
+      const lines = BUILTIN_RULES.map(
+        (r) => `${r.severity.toUpperCase().padEnd(8)} ${r.id.padEnd(32)} [${r.provider}]`,
+      );
+      writeOutput(`Built-in rules (${BUILTIN_RULES.length}):\n${lines.join("\n")}\n`, cli.output);
+    }
+    return;
+  }
+
+  if (cli.command === "badge") {
+    const report = scanWorkspace({
+      cwd: cli.cwd,
+      homeDir: cli.homeDir,
+      targets: combinedTargets.length > 0 ? combinedTargets : undefined,
+      agentsOnly: cli.agentsOnly,
+      repoOnly: cli.repoOnly,
+      ignoreRules: cli.ignoreRules,
+    });
+    if (cli.json) {
+      writeOutput(formatBadgeJson(report), cli.output);
+    } else {
+      const msg = encodeURIComponent(`${report.hygiene.score}/100 (${report.hygiene.grade})`);
+      const badgeUrl = `https://img.shields.io/badge/clawleak_hygiene-${msg}-blue?style=flat-square`;
+      writeOutput(
+        `Hygiene Score: ${report.hygiene.score}/100 (Grade ${report.hygiene.grade})\n![clawleak](${badgeUrl})\n`,
+        cli.output,
+      );
+    }
+    return;
+  }
+
+  if (cli.command === "clean") {
+    const report = cleanFiles({
+      cwd: cli.cwd,
+      homeDir: cli.homeDir,
+      targets: combinedTargets.length > 0 ? combinedTargets : undefined,
+      write: cli.write,
+      backup: cli.backup,
+      ignoreRules: cli.ignoreRules,
+    });
+    if (cli.json) {
+      writeOutput(`${JSON.stringify(report, null, 2)}\n`, cli.output);
+    } else {
+      const mode = report.dryRun ? "DRY-RUN (pass --write to apply)" : "APPLIED";
+      const lines = [
+        `clawleak clean [${mode}]: ${report.totalRedactions} secret(s) across ${report.totalFilesModified} file(s)`,
+        ...report.results.map(
+          (r) =>
+            `  ${r.written ? "SCRUBBED" : "WOULD SCRUB"} [${r.format}] ${r.file} (${r.findingsRedacted} match${r.findingsRedacted === 1 ? "" : "es"}, validJSON=${r.validJsonAfter})`,
+        ),
+      ];
+      writeOutput(`${lines.join("\n")}\n`, cli.output);
+    }
+    return;
+  }
+
+  if (cli.command === "guard") {
+    const sub = cli.subcommand ?? "install";
+    if (sub === "check-stdin") {
+      const raw = await readStdin();
+      const evaluation = evaluateHookPayload(raw);
+      if (!evaluation.allowed) {
+        if (cli.json) {
+          process.stdout.write(`${JSON.stringify(evaluation, null, 2)}\n`);
+        } else {
+          process.stderr.write(`clawleak guard BLOCKED: ${evaluation.reason}\n`);
+        }
+        process.exitCode = 2;
+        return;
+      }
+      if (cli.json) {
+        process.stdout.write(`${JSON.stringify(evaluation, null, 2)}\n`);
+      }
+      return;
+    }
+    if (sub !== "install") {
+      throw new Error(`Unknown guard subcommand '${sub}'. Expected install|check-stdin.`);
+    }
+    const res = installGuards({
+      cwd: cli.cwd,
+      gitHook: cli.gitHook,
+      claudeHook: cli.claudeHook,
+      gitignore: cli.gitignore,
+      commandPrefix: cli.commandPrefix,
+    });
+    if (cli.json) {
+      writeOutput(`${JSON.stringify(res, null, 2)}\n`, cli.output);
+    } else {
+      const lines = [
+        "clawleak guard install complete:",
+        `  .gitignore updated  : ${res.updatedGitignore ? res.gitignoreAdditions.join(", ") : "already covered"}`,
+        `  git pre-commit hook : ${res.installedGitHook ? res.gitHookPath : "skipped"}`,
+        `  Claude PreToolUse   : ${res.installedClaudeHook ? res.claudeSettingsPath : "skipped"}`,
+      ];
+      writeOutput(`${lines.join("\n")}\n`, cli.output);
+    }
+    return;
+  }
+
+  // Default: scan
+  const report = scanWorkspace({
+    cwd: cli.cwd,
+    homeDir: cli.homeDir,
+    targets: combinedTargets.length > 0 ? combinedTargets : undefined,
+    agentsOnly: cli.agentsOnly,
+    repoOnly: cli.repoOnly,
+    staged: cli.staged,
+    ignoreRules: cli.ignoreRules,
+    minSeverity: cli.minSeverity,
+  });
+
+  if (cli.sarif) {
+    writeOutput(formatSarifReport(report), cli.output);
+  } else if (cli.json) {
+    writeOutput(formatJsonReport(report), cli.output);
+  } else if (cli.markdown) {
+    writeOutput(formatMarkdownReport(report), cli.output);
+  } else {
+    const useColor = !cli.noColor && Boolean(process.stdout.isTTY) && !cli.output;
+    writeOutput(formatTextReport(report, useColor), cli.output);
+  }
+
+  if (cli.failOn) {
+    const threshold = SEVERITY_RANK[cli.failOn];
+    const breachedFindings = report.findings.some((f) => SEVERITY_RANK[f.severity] >= threshold);
+    const breachedGit = report.gitIssues.some((g) => SEVERITY_RANK[g.severity] >= threshold);
+    if (breachedFindings || breachedGit) {
+      process.exitCode = 1;
+    }
+  }
+}
+
+main().catch((err: unknown) => {
+  const message = err instanceof Error ? err.message : String(err);
+  process.stderr.write(`clawleak error: ${message}\n`);
+  process.exitCode = 2;
+});

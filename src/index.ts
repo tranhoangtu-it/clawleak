@@ -1,0 +1,43 @@
+export { cleanFiles, redactContent } from "./clean.js";
+export {
+  auditGitHygiene,
+  classifyPathSource,
+  discoverScanTargets,
+  RECOMMENDED_GITIGNORE_ENTRIES,
+} from "./discovery.js";
+export { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";
+export { evaluateHookPayload, installGuards } from "./guard.js";
+export {
+  formatBadgeJson,
+  formatJsonReport,
+  formatMarkdownReport,
+  formatSarifReport,
+  formatTextReport,
+} from "./reporters.js";
+export { BUILTIN_RULES } from "./rules.js";
+export {
+  collectLineMatches,
+  computeHygieneScore,
+  loadIgnoreConfig,
+  scanText,
+  scanWorkspace,
+  TOOL_VERSION,
+} from "./scanner.js";
+export {
+  SEVERITY_RANK,
+  type AgentSource,
+  type CleanFileResult,
+  type CleanOptions,
+  type CleanReport,
+  type Finding,
+  type GitExposureIssue,
+  type GuardInstallOptions,
+  type GuardInstallResult,
+  type HookEvaluation,
+  type HygieneScore,
+  type ScanOptions,
+  type ScanReport,
+  type ScanTarget,
+  type SecretRule,
+  type Severity,
+} from "./types.js";

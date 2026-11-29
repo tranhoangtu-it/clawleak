@@ -1,0 +1,283 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  computeHygieneScore,
+  formatBadgeJson,
+  formatJsonReport,
+  formatMarkdownReport,
+  formatSarifReport,
+  formatTextReport,
+  scanWorkspace,
+} from "../src/index.js";
+
+const tempDirs: string[] = [];
+
+function makeSandbox(): { cwd: string; homeDir: string } {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawleak-scan-"));
+  tempDirs.push(root);
+  const cwd = path.join(root, "repo");
+  const homeDir = path.join(root, "home");
+  fs.mkdirSync(cwd, { recursive: true });
+  fs.mkdirSync(homeDir, { recursive: true });
+  return { cwd, homeDir };
+}
+
+function initIsolatedGitRepo(cwd: string): void {
+  execFileSync("git", ["init"], { cwd, stdio: "ignore" });
+  execFileSync("git", ["config", "user.email", "test@example.com"], { cwd, stdio: "ignore" });
+  execFileSync("git", ["config", "user.name", "Test User"], { cwd, stdio: "ignore" });
+  execFileSync("git", ["config", "core.excludesfile", path.join(cwd, ".git", "empty-excludes")], {
+    cwd,
+    stdio: "ignore",
+  });
+  fs.writeFileSync(path.join(cwd, ".git", "empty-excludes"), "", "utf-8");
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0, tempDirs.length)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const SYNTH_ANTHROPIC = ["sk-ant", "api03", "ScanSandboxSecretKey0123456789AbCd"].join("-");
+const SYNTH_GH = ["ghp", "ScanSandboxGitHubToken0123456789abcdef"].join("_");
+const SYNTH_STRIPE = ["sk", "live", "ScanSandboxStripe0123456789"].join("_");
+const SYNTH_SLACK = [
+  "https://hooks.slack.com/services/",
+  "T94A82B19/",
+  "B73C19D42/",
+  "MockSlackWebhookA1b2C3d4",
+].join("");
+
+describe("scanWorkspace, discovery, git hygiene & reporters", () => {
+  it("discovers secrets across Claude, Codex, Gemini, Cursor MCP, Windsurf, VS Code, OpenCode, and Aider", () => {
+    const { cwd, homeDir } = makeSandbox();
+
+    fs.mkdirSync(path.join(cwd, ".claude"), { recursive: true });
+    fs.writeFileSync(
+      path.join(cwd, ".claude", "settings.local.json"),
+      JSON.stringify({
+        permissions: { allow: ["Bash(PGPASSWORD=ProdDbLeak9988 psql -h db.prod.local -U admin)"] },
+      }),
+    );
+
+    fs.mkdirSync(path.join(cwd, ".cursor"), { recursive: true });
+    fs.writeFileSync(
+      path.join(cwd, ".cursor", "mcp.json"),
+      JSON.stringify({
+        mcpServers: {
+          github: { env: { GITHUB_TOKEN: SYNTH_GH } },
+          custom: { env: { CUSTOM_API_KEY: "McpHardcodedSecret987654321" } },
+        },
+      }),
+    );
+
+    fs.mkdirSync(path.join(cwd, ".vscode"), { recursive: true });
+    fs.writeFileSync(
+      path.join(cwd, ".vscode", "mcp.json"),
+      JSON.stringify({ servers: { api: { env: { SVC_API_KEY: "VscodeMcpSecret987654321" } } } }),
+    );
+
+    fs.mkdirSync(path.join(cwd, ".windsurf"), { recursive: true });
+    fs.writeFileSync(
+      path.join(cwd, ".windsurf", "mcp.json"),
+      JSON.stringify({
+        mcpServers: { w: { env: { WINDSURF_ACCESS_TOKEN: "WindsurfSecret987654321" } } },
+      }),
+    );
+
+    fs.writeFileSync(
+      path.join(cwd, "opencode.json"),
+      JSON.stringify({ provider: { anthropic: { options: { API_KEY: SYNTH_ANTHROPIC } } } }),
+    );
+    fs.writeFileSync(path.join(cwd, ".aider.chat.history.md"), `Payment test ${SYNTH_STRIPE}\n`);
+
+    const claudeProj = path.join(homeDir, ".claude", "projects", "my-app");
+    fs.mkdirSync(claudeProj, { recursive: true });
+    fs.writeFileSync(
+      path.join(claudeProj, "session.jsonl"),
+      `${JSON.stringify({ type: "assistant", text: `Using ${SYNTH_ANTHROPIC}` })}\n`,
+    );
+
+    const codexSess = path.join(homeDir, ".codex", "sessions", "2026");
+    fs.mkdirSync(codexSess, { recursive: true });
+    fs.writeFileSync(
+      path.join(codexSess, "rollout.jsonl"),
+      `${JSON.stringify({ cmd: "MYSQL_PWD=CodexSqlLeak5544 mysql -u root" })}\n`,
+    );
+
+    const geminiDir = path.join(homeDir, ".gemini");
+    fs.mkdirSync(geminiDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(geminiDir, "settings.json"),
+      JSON.stringify({ webhook: SYNTH_SLACK }),
+    );
+
+    const report = scanWorkspace({ cwd, homeDir });
+    expect(report.filesScanned).toBe(9);
+    expect(report.findings.length).toBeGreaterThanOrEqual(9);
+
+    const sources = new Set(report.findings.map((f) => f.source));
+    for (const s of [
+      "claude-code",
+      "cursor",
+      "vscode-mcp",
+      "windsurf",
+      "opencode",
+      "aider",
+      "codex",
+      "gemini-cli",
+    ] as const) {
+      expect(sources.has(s)).toBe(true);
+    }
+
+    const outputs = [
+      formatJsonReport(report),
+      formatTextReport(report, false),
+      formatSarifReport(report),
+      formatMarkdownReport(report),
+      formatBadgeJson(report),
+    ].join("\n");
+
+    for (const raw of [
+      SYNTH_ANTHROPIC,
+      SYNTH_GH,
+      SYNTH_STRIPE,
+      "ProdDbLeak9988",
+      "CodexSqlLeak5544",
+      "McpHardcodedSecret987654321",
+      "VscodeMcpSecret987654321",
+      "WindsurfSecret987654321",
+    ]) {
+      expect(outputs).not.toContain(raw);
+    }
+  });
+
+  it("produces valid SARIF 2.1.0, Markdown, and Shields badge payloads", () => {
+    const { cwd, homeDir } = makeSandbox();
+    fs.writeFileSync(path.join(cwd, ".env"), `GH=${SYNTH_GH}\n`);
+    const report = scanWorkspace({ cwd, homeDir, repoOnly: true });
+
+    const sarif = JSON.parse(formatSarifReport(report)) as {
+      version: string;
+      runs: Array<{
+        tool: { driver: { name: string; rules: unknown[] } };
+        results: Array<{ ruleId: string; partialFingerprints: Record<string, string> }>;
+      }>;
+    };
+    expect(sarif.version).toBe("2.1.0");
+    expect(sarif.runs[0]?.tool.driver.name).toBe("clawleak");
+    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(34);
+    expect(sarif.runs[0]?.results[0]?.ruleId).toBe("github-pat");
+
+    const md = formatMarkdownReport(report);
+    expect(md).toContain("## clawleak Security Audit");
+    expect(md).toContain("github-pat");
+
+    const badge = JSON.parse(formatBadgeJson(report)) as {
+      schemaVersion: number;
+      label: string;
+      message: string;
+    };
+    expect(badge.schemaVersion).toBe(1);
+    expect(badge.label).toBe("clawleak hygiene");
+    expect(badge.message).toContain("/100");
+  });
+
+  it("supports --agents-only, --repo-only, and .clawleakignore rules/paths", () => {
+    const { cwd, homeDir } = makeSandbox();
+    fs.mkdirSync(path.join(cwd, "src"), { recursive: true });
+    fs.writeFileSync(path.join(cwd, "src", "config.ts"), `export const k = "${SYNTH_GH}";\n`);
+    fs.writeFileSync(path.join(cwd, ".env"), `SLACK=${SYNTH_SLACK}\n`);
+    fs.mkdirSync(path.join(cwd, ".claude"), { recursive: true });
+    fs.writeFileSync(
+      path.join(cwd, ".claude", "settings.local.json"),
+      JSON.stringify({ allow: [`Bash(ANTHROPIC_API_KEY=${SYNTH_ANTHROPIC} node)`] }),
+    );
+    fs.mkdirSync(path.join(homeDir, ".codex"), { recursive: true });
+    fs.writeFileSync(
+      path.join(homeDir, ".codex", "history.jsonl"),
+      `${JSON.stringify({ s: SYNTH_STRIPE })}\n`,
+    );
+
+    const agentsOnly = scanWorkspace({ cwd, homeDir, agentsOnly: true });
+    expect(agentsOnly.findings.some((f) => f.file.includes("src/config.ts"))).toBe(false);
+    expect(agentsOnly.findings.some((f) => f.file.endsWith(".env"))).toBe(false);
+    expect(agentsOnly.findings.some((f) => f.source === "codex")).toBe(true);
+    expect(agentsOnly.findings.some((f) => f.source === "claude-code")).toBe(true);
+
+    const repoOnly = scanWorkspace({ cwd, homeDir, repoOnly: true });
+    expect(repoOnly.findings.some((f) => f.source === "codex")).toBe(false);
+    expect(repoOnly.findings.some((f) => f.file.includes("src/config.ts"))).toBe(true);
+
+    fs.writeFileSync(path.join(cwd, ".clawleakignore"), "# ignore rule and file\nsrc/config.ts\n");
+    const ignored = scanWorkspace({ cwd, homeDir, repoOnly: true });
+    expect(ignored.findings.some((f) => f.file.includes("src/config.ts"))).toBe(false);
+  });
+
+  it("skips binary files and files exceeding maxFileSizeBytes cleanly", () => {
+    const { cwd, homeDir } = makeSandbox();
+    const binBuf = Buffer.from([0x89, 0x50, 0x00, 0x4e, 0x47]);
+    fs.writeFileSync(path.join(cwd, "binary.dat"), binBuf);
+    fs.writeFileSync(path.join(cwd, "huge.txt"), "x".repeat(512));
+    fs.writeFileSync(path.join(cwd, "ok.txt"), "clean text\n");
+
+    const report = scanWorkspace({ cwd, homeDir, repoOnly: true, maxFileSizeBytes: 100 });
+    expect(report.filesScanned).toBe(1);
+    expect(report.filesSkipped).toBe(2);
+  });
+
+  it("audits Git exposure and supports --staged scanning", () => {
+    const { cwd, homeDir } = makeSandbox();
+    initIsolatedGitRepo(cwd);
+
+    fs.mkdirSync(path.join(cwd, ".claude"), { recursive: true });
+    fs.writeFileSync(path.join(cwd, ".claude", "settings.local.json"), `{"allow":[]}\n`);
+    fs.writeFileSync(path.join(cwd, ".env"), `API_KEY=${SYNTH_ANTHROPIC}\n`);
+    fs.writeFileSync(path.join(cwd, "staged.ts"), `const gh = "${SYNTH_GH}";\n`);
+    fs.writeFileSync(path.join(cwd, "unstaged.ts"), `const stripe = "${SYNTH_STRIPE}";\n`);
+
+    execFileSync("git", ["add", "-f", ".claude/settings.local.json", "staged.ts"], {
+      cwd,
+      stdio: "ignore",
+    });
+
+    const fullReport = scanWorkspace({ cwd, homeDir, repoOnly: true });
+    const claudeIssue = fullReport.gitIssues.find((g) => g.path === ".claude/settings.local.json");
+    const envIssue = fullReport.gitIssues.find((g) => g.path === ".env");
+    expect(claudeIssue?.trackedInGit).toBe(true);
+    expect(claudeIssue?.severity).toBe("critical");
+    expect(envIssue?.trackedInGit).toBe(false);
+    expect(envIssue?.ignoredByGitignore).toBe(false);
+
+    const stagedReport = scanWorkspace({ cwd, homeDir, staged: true });
+    expect(stagedReport.findings.some((f) => f.file.includes("staged.ts"))).toBe(true);
+    expect(stagedReport.findings.some((f) => f.file.includes("unstaged.ts"))).toBe(false);
+  });
+
+  it("computes hygiene grades from A+ down to F cleanly", () => {
+    expect(computeHygieneScore([], []).grade).toBe("A+");
+    const crit = {
+      id: "github-pat",
+      ruleName: "GitHub",
+      provider: "GitHub",
+      severity: "critical" as const,
+      source: "git-repo" as const,
+      file: "a",
+      relPath: "a",
+      line: 1,
+      column: 1,
+      maskedPreview: "ghp_****",
+      fingerprint: "fp1",
+      redactionTag: "GITHUB_TOKEN",
+      reason: "test",
+    };
+    expect(computeHygieneScore([crit], []).grade).toBe("B"); // 100 - 18 = 82
+    const sixCrits = Array.from({ length: 6 }, (_, i) => ({ ...crit, fingerprint: `fp${i}` }));
+    expect(computeHygieneScore(sixCrits, []).score).toBe(0);
+    expect(computeHygieneScore(sixCrits, []).grade).toBe("F");
+  });
+});

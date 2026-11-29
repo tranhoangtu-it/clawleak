@@ -1,0 +1,152 @@
+export type Severity = "critical" | "high" | "medium" | "low";
+
+export const SEVERITY_RANK: Record<Severity, number> = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+};
+
+export type AgentSource =
+  | "claude-code"
+  | "codex"
+  | "gemini-cli"
+  | "cursor"
+  | "windsurf"
+  | "vscode-mcp"
+  | "claude-desktop"
+  | "opencode"
+  | "aider"
+  | "dotenv"
+  | "git-repo";
+
+export interface SecretRule {
+  id: string;
+  name: string;
+  provider: string;
+  severity: Severity;
+  category: "ai-llm" | "cloud-vcs" | "infra-auth" | "agent-config";
+  description: string;
+  pattern: RegExp;
+  captureGroup?: number;
+  minEntropy?: number;
+  redactionTag: string;
+  fileFilter?: (relPath: string, source: AgentSource) => boolean;
+}
+
+export interface Finding {
+  id: string;
+  ruleName: string;
+  provider: string;
+  severity: Severity;
+  source: AgentSource;
+  file: string;
+  relPath: string;
+  line: number;
+  column: number;
+  maskedPreview: string;
+  fingerprint: string;
+  redactionTag: string;
+  reason: string;
+}
+
+export interface ScanTarget {
+  absolutePath: string;
+  displayPath: string;
+  relPath: string;
+  source: AgentSource;
+}
+
+export interface GitExposureIssue {
+  path: string;
+  trackedInGit: boolean;
+  ignoredByGitignore: boolean;
+  severity: Severity;
+  recommendation: string;
+}
+
+export interface HygieneScore {
+  score: number;
+  grade: "A+" | "A" | "B" | "C" | "D" | "F";
+  summary: string;
+}
+
+export interface ScanOptions {
+  cwd?: string;
+  homeDir?: string;
+  targets?: string[];
+  includeHome?: boolean;
+  includeRepo?: boolean;
+  agentsOnly?: boolean;
+  repoOnly?: boolean;
+  staged?: boolean;
+  ignoreRules?: string[];
+  minSeverity?: Severity;
+  maxFileSizeBytes?: number;
+}
+
+export interface ScanReport {
+  version: string;
+  scannedAt: string;
+  filesScanned: number;
+  filesSkipped: number;
+  discoveredStores: Array<{ source: AgentSource; count: number }>;
+  findings: Finding[];
+  countsBySeverity: Record<Severity, number>;
+  countsBySource: Partial<Record<AgentSource, number>>;
+  gitIssues: GitExposureIssue[];
+  hygiene: HygieneScore;
+}
+
+export interface CleanOptions {
+  cwd?: string;
+  homeDir?: string;
+  targets?: string[];
+  includeHome?: boolean;
+  includeRepo?: boolean;
+  write?: boolean;
+  backup?: boolean;
+  ignoreRules?: string[];
+}
+
+export interface CleanFileResult {
+  file: string;
+  source: AgentSource;
+  format: "json" | "jsonl" | "text";
+  findingsRedacted: number;
+  backupPath?: string;
+  written: boolean;
+  validJsonAfter: boolean;
+}
+
+export interface CleanReport {
+  dryRun: boolean;
+  totalFilesModified: number;
+  totalRedactions: number;
+  results: CleanFileResult[];
+}
+
+export interface GuardInstallOptions {
+  cwd?: string;
+  gitHook?: boolean;
+  claudeHook?: boolean;
+  gitignore?: boolean;
+  commandPrefix?: string;
+}
+
+export interface GuardInstallResult {
+  updatedGitignore: boolean;
+  gitignoreAdditions: string[];
+  installedGitHook: boolean;
+  gitHookPath?: string;
+  installedClaudeHook: boolean;
+  claudeSettingsPath?: string;
+}
+
+export interface HookEvaluation {
+  allowed: boolean;
+  hookType: "PreToolUse" | "UserPromptSubmit" | "Unknown";
+  toolName?: string;
+  findings: Finding[];
+  reason: string;
+}
