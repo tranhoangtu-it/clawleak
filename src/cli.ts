@@ -141,6 +141,7 @@ function helpText(): string {
     "",
     "Clean Options:",
     "      --write, --apply      Apply redactions in place (default is dry-run)",
+    "      --check               Exit 1 if any secrets would be redacted (dry-run CI gate)",
     "      --no-backup           Skip writing .clawleak.bak backup files",
     "",
     "Guard Options:",
@@ -216,6 +217,7 @@ interface ParsedCli {
   withBaseline: boolean;
   force: boolean;
   write: boolean;
+  check: boolean;
   backup: boolean;
   noColor: boolean;
   gitHook: boolean;
@@ -250,6 +252,7 @@ function parseArgs(argv: string[]): ParsedCli {
     withBaseline: false,
     force: false,
     write: false,
+    check: false,
     backup: true,
     noColor: false,
     gitHook: true,
@@ -396,6 +399,8 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.junit = true;
     } else if (arg === "--write" || arg === "--apply") {
       parsed.write = true;
+    } else if (arg === "--check") {
+      parsed.check = true;
     } else if (arg === "--dry-run") {
       parsed.write = false;
     } else if (arg === "--no-backup") {
@@ -581,6 +586,9 @@ async function main(): Promise<void> {
   }
 
   if (cli.command === "clean") {
+    if (cli.check && cli.write) {
+      throw new Error("Cannot combine --check with --write.");
+    }
     const report = cleanFiles({
       cwd: cli.cwd,
       homeDir: cli.homeDir,
@@ -605,6 +613,9 @@ async function main(): Promise<void> {
         ),
       ];
       writeOutput(`${lines.join("\n")}\n`, cli.output);
+    }
+    if (cli.check && report.totalRedactions > 0) {
+      process.exitCode = 1;
     }
     return;
   }

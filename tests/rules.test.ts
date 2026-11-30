@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 95 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(95);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(95);
+  it("exports 100 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(100);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(100);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -461,20 +461,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(95);
-    expect(summary.providers).toBeGreaterThanOrEqual(68);
+    expect(summary.total).toBe(100);
+    expect(summary.providers).toBeGreaterThanOrEqual(72);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(95);
+    ).toBe(100);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(95);
+    ).toBe(100);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -527,7 +527,33 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ]);
   });
 
-  it("rejects malformed or low-entropy lookalikes for new v1.11, v1.12, and v1.14 detectors", () => {
+  it("detects v1.15.0 PostHog, Stripe webhook, Netlify, Flutterwave, and Contentful tokens", () => {
+    const phKey = ["phx", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sA4kM6pQ8wR"].join("_");
+    const whSec = ["whsec", "8aB3cD5eF7gH9jK1mN3pQ5rS7tU9vW1xY3z"].join("_");
+    const nfpKey = ["nfp", "7vL1nW5tY3bZ6cF0hJ8dG2sA4kM6pQ8wR9xK2mP4"].join("_");
+    const flwSec = ["FLWSECK", "TEST", "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6", "X"]
+      .join("_")
+      .replace("FLWSECK_TEST_", "FLWSECK_TEST-")
+      .replace("_X", "-X");
+    const cfPat = ["CFPAT", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sA4kM6pQ8wR1"].join("-");
+    const sample = [
+      `POSTHOG=${phKey}`,
+      `STRIPE_WH=${whSec}`,
+      `NETLIFY=${nfpKey}`,
+      `FLW=${flwSec}`,
+      `CONTENTFUL=${cfPat}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "posthog-personal-api-key",
+      "stripe-webhook-secret",
+      "netlify-pat",
+      "flutterwave-secret-key",
+      "contentful-pat",
+    ]);
+  });
+
+  it("rejects malformed or low-entropy lookalikes for new v1.11, v1.12, v1.14, and v1.15 detectors", () => {
     const sample = [
       "HELICONE=sk-helicone-aaaaaaa-aaaaaaa-aaaaaaa-aaaaaaa",
       "FIRECRAWL=fc-nothexstring0123456789abcdefghij",
@@ -542,6 +568,10 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       `SLACK_APP=${["xapp", "1", "A1", "2", "short"].join("-")}`,
       `README=${["rdme", "shorttoken"].join("_")}`,
       `TYPEFORM=${["tfp", "short", "bad"].join("_")}`,
+      `POSTHOG=${["phx", "tooshort"].join("_")}`,
+      `STRIPE_WH=${["whsec", "tooshort"].join("_")}`,
+      `NETLIFY=${["nfp", "tooshort"].join("_")}`,
+      `CONTENTFUL=${["CFPAT", "tooshort"].join("-")}`,
     ].join("\n");
     expect(scanText(sample, { file: ".env", source: "dotenv" })).toHaveLength(0);
   });

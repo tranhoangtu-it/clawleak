@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.14.0");
+    expect(ver.stdout.trim()).toBe("1.15.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -48,7 +48,7 @@ describe("clawleak compiled CLI E2E", () => {
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(95);
+    expect(parsed.count).toBe(100);
 
     const critRules = spawnSync(
       "node",
@@ -354,6 +354,22 @@ describe("clawleak compiled CLI E2E", () => {
     expect(cleanParsed.totalFilesModified).toBe(1);
     expect(cleanParsed.totalRedactions).toBe(1);
 
+    const checkConflict = spawnSync(
+      "node",
+      [CLI_PATH, "clean", "--cwd", cwd, "--home", homeDir, "--check", "--write"],
+      { encoding: "utf-8" },
+    );
+    expect(checkConflict.status).toBe(2);
+    expect(checkConflict.stderr).toContain("Cannot combine --check with --write");
+
+    const checkDirty = spawnSync(
+      "node",
+      [CLI_PATH, "clean", "--cwd", cwd, "--home", homeDir, "--check", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(checkDirty.status).toBe(1);
+    expect((JSON.parse(checkDirty.stdout) as { totalRedactions: number }).totalRedactions).toBe(1);
+
     const statsJson = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats", "--json"], {
       encoding: "utf-8",
     });
@@ -364,13 +380,13 @@ describe("clawleak compiled CLI E2E", () => {
       bySeverity: Record<string, number>;
       byCategory: Record<string, number>;
     };
-    expect(statsPayload.total).toBe(96);
-    expect(statsPayload.providers).toBeGreaterThanOrEqual(68);
+    expect(statsPayload.total).toBe(101);
+    expect(statsPayload.providers).toBeGreaterThanOrEqual(72);
 
     const statsText = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats"], {
       encoding: "utf-8",
     });
     expect(statsText.status).toBe(0);
-    expect(statsText.stdout).toContain("Rule coverage: 96 rule(s) across");
+    expect(statsText.stdout).toContain("Rule coverage: 101 rule(s) across");
   });
 });
