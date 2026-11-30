@@ -179,13 +179,45 @@ export function runDoctor(options: DoctorOptions = {}): DoctorReport {
   };
 }
 
-export function filterDoctorChecks(report: DoctorReport, onlyIssues: boolean): DoctorReport {
-  if (!onlyIssues) {
-    return report;
+export function parseDoctorCheckList(raw: string | undefined): string[] {
+  if (!raw) {
+    return [];
   }
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const part of raw.split(",")) {
+    const norm = part.trim().toLowerCase();
+    if (norm && !seen.has(norm)) {
+      seen.add(norm);
+      ids.push(norm);
+    }
+  }
+  return ids;
+}
+
+export function filterDoctorChecks(
+  report: DoctorReport,
+  onlyIssues: boolean,
+  excludeCheckIds: string[] = [],
+): DoctorReport {
+  const excluded = new Set(excludeCheckIds.map((id) => id.trim().toLowerCase()).filter(Boolean));
+  const scoped =
+    excluded.size > 0
+      ? report.checks.filter((c) => !excluded.has(c.id.toLowerCase()))
+      : report.checks;
+  const summary =
+    excluded.size > 0
+      ? {
+          ok: scoped.filter((c) => c.status === "ok").length,
+          warnings: scoped.filter((c) => c.status === "warning").length,
+          errors: scoped.filter((c) => c.status === "error").length,
+        }
+      : report.summary;
+  const checks = onlyIssues ? scoped.filter((c) => c.status !== "ok") : scoped;
   return {
     ...report,
-    checks: report.checks.filter((c) => c.status !== "ok"),
+    summary,
+    checks,
   };
 }
 

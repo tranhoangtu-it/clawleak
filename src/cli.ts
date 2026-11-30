@@ -3,7 +3,13 @@ import path from "node:path";
 import { writeBaseline } from "./baseline.js";
 import { cleanFiles } from "./clean.js";
 import { parseAgentSources } from "./discovery.js";
-import { filterDoctorChecks, formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
+import {
+  filterDoctorChecks,
+  formatDoctorReport,
+  parseDoctorCheckList,
+  runDoctor,
+  shouldFailDoctor,
+} from "./doctor.js";
 import { evaluateHookPayload, installGuards, uninstallGuards } from "./guard.js";
 import { scanGitHistory } from "./history.js";
 import { formatInitReport, initWorkspace } from "./init.js";
@@ -167,6 +173,7 @@ function helpText(): string {
     "      --min-score <0..100>  Exit 1 if hygiene score drops below threshold (scan/history/badge)",
     "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
     "      --only-issues         Show only warning/error checks in 'doctor' output",
+    "      --exclude-check <csv> Exclude specific check IDs from 'doctor' audit & exit code",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
     "      --format <fmt>        Output format: text|json|sarif|markdown|junit",
     "      --json                Output structured JSON report (secrets always masked)",
@@ -255,6 +262,7 @@ interface ParsedCli {
   ruleQuery?: string;
   onlyCustom: boolean;
   onlyIssues: boolean;
+  excludeChecks: string[];
   stats: boolean;
   json: boolean;
   sarif: boolean;
@@ -293,6 +301,7 @@ function parseArgs(argv: string[]): ParsedCli {
     staged: false,
     onlyCustom: false,
     onlyIssues: false,
+    excludeChecks: [],
     stats: false,
     json: false,
     sarif: false,
@@ -445,6 +454,13 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.onlyCustom = true;
     } else if (arg === "--only-issues") {
       parsed.onlyIssues = true;
+    } else if (arg === "--exclude-check") {
+      for (const id of parseDoctorCheckList(readNextArg(argv, i, arg))) {
+        if (!parsed.excludeChecks.includes(id)) {
+          parsed.excludeChecks.push(id);
+        }
+      }
+      i++;
     } else if (arg === "--stats") {
       parsed.stats = true;
     } else if (arg === "--format") {
@@ -575,13 +591,14 @@ async function main(): Promise<void> {
   if (cli.command === "doctor") {
     const threshold = cli.failOnRaw ? parseDoctorThreshold(cli.failOnRaw, "--fail-on") : undefined;
     const report = runDoctor({ cwd: cli.cwd, homeDir: cli.homeDir });
-    const visibleReport = filterDoctorChecks(report, cli.onlyIssues);
+    const scopedReport = filterDoctorChecks(report, false, cli.excludeChecks);
+    const visibleReport = filterDoctorChecks(scopedReport, cli.onlyIssues);
     if (cli.json) {
       writeOutput(`${JSON.stringify(visibleReport, null, 2)}\n`, cli.output);
     } else {
       writeOutput(formatDoctorReport(visibleReport), cli.output);
     }
-    if (shouldFailDoctor(report, threshold)) {
+    if (shouldFailDoctor(scopedReport, threshold)) {
       process.exitCode = 1;
     }
     return;

@@ -19,6 +19,7 @@ export {
 export {
   filterDoctorChecks,
   formatDoctorReport,
+  parseDoctorCheckList,
   runDoctor,
   shouldFailDoctor,
 } from "./doctor.js";

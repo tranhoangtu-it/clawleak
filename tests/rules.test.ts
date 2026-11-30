@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 135 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(135);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(135);
+  it("exports 140 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(140);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(140);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(135);
-    expect(summary.providers).toBeGreaterThanOrEqual(90);
+    expect(summary.total).toBe(140);
+    expect(summary.providers).toBeGreaterThanOrEqual(92);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(135);
+    ).toBe(140);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(135);
+    ).toBe(140);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -806,6 +806,29 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "vault-batch-token",
       "shopify-private-app-token",
       "duffel-api-token",
+    ]);
+  });
+
+  it("detects v1.23.0 Vercel Access, Razorpay, Scalingo, Modrinth, and Figma OAuth tokens without collisions", () => {
+    const vercelAccess = ["vcp", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1mR7a8b9c0d1"].join("_");
+    const razorpayKey = ["rzp", "live", "9xK2mP4qR7vL1nW5tY3b"].join("_");
+    const scalingoTok = ["tk-us", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL"].join("-");
+    const modrinthTok = ["mrp", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN"].join("_");
+    const figmaOauth = ["figu", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL"].join("_");
+    const sample = [
+      `VERCEL=${vercelAccess}`,
+      `RAZORPAY=${razorpayKey}`,
+      `SCALINGO=${scalingoTok}`,
+      `MODRINTH=${modrinthTok}`,
+      `FIGMA_OA=${figmaOauth}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "vercel-access-token",
+      "razorpay-api-key",
+      "scalingo-api-token",
+      "modrinth-pat",
+      "figma-oauth-token",
     ]);
   });
 });

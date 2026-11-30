@@ -208,6 +208,31 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
     expect(parsedIssues.checks.every((c) => c.status !== "ok")).toBe(true);
     expect(parsedIssues.summary.ok).toBeGreaterThanOrEqual(1);
 
+    const docExcludeFailOn = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "doctor",
+        "--cwd",
+        cwd,
+        "--home",
+        homeDir,
+        "--exclude-check",
+        "git-pre-commit-hook,claude-pretooluse-hook,credential-permissions",
+        "--fail-on",
+        "warning",
+        "--json",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(docExcludeFailOn.status).toBe(0);
+    const parsedExcluded = JSON.parse(docExcludeFailOn.stdout) as {
+      checks: Array<{ id: string }>;
+      summary: { ok: number; warnings: number; errors: number };
+    };
+    expect(parsedExcluded.checks.map((c) => c.id)).toEqual(["gitignore-hygiene"]);
+    expect(parsedExcluded.summary).toEqual({ ok: 1, warnings: 0, errors: 0 });
+
     const docErr = spawnSync(
       "node",
       [CLI_PATH, "doctor", "--cwd", cwd, "--home", homeDir, "--fail-on", "error"],
@@ -240,7 +265,7 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
       { encoding: "utf-8" },
     );
     expect(rulesRes.status).toBe(0);
-    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(136);
+    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(141);
 
     const onlyCustomRes = spawnSync(
       "node",
