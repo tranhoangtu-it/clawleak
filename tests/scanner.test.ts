@@ -183,6 +183,9 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     const junitFail = formatJunitReport(report);
     expect(junitFail).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(junitFail).toContain('<testsuite name="clawleak.secret-hygiene"');
+    expect(junitFail).toContain("<properties>");
+    expect(junitFail).toContain(`<property name="hygiene.score" value="${report.hygiene.score}"/>`);
+    expect(junitFail).toContain(`<property name="files.scanned" value="${report.filesScanned}"/>`);
     expect(junitFail).toContain("github-pat");
     expect(junitFail).not.toContain(SYNTH_GH);
 
@@ -195,6 +198,7 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     const junitPass = formatJunitReport(cleanReport);
     expect(junitPass).toContain('tests="1" failures="0"');
     expect(junitPass).toContain('name="secret-hygiene-audit"');
+    expect(junitPass).toContain('<property name="hygiene.grade" value="A+"/>');
 
     const cleanMd = formatMarkdownReport(cleanReport);
     expect(cleanMd).toContain("No plaintext secrets or Git hygiene issues detected.");
