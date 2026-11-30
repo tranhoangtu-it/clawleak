@@ -23,9 +23,9 @@ export const VALID_AGENT_SOURCES: ReadonlySet<AgentSource> = new Set<AgentSource
 ]);
 
 /**
- * Parse and validate comma-separated or repeated `--source` agent/file store names.
+ * Parse and validate comma-separated or repeated `--source` / `--exclude-source` store names.
  */
-export function parseAgentSources(raw: string | string[]): AgentSource[] {
+export function parseAgentSources(raw: string | string[], flagName = "--source"): AgentSource[] {
   const inputs = Array.isArray(raw) ? raw : [raw];
   const seen = new Set<AgentSource>();
   const ordered: AgentSource[] = [];
@@ -37,7 +37,7 @@ export function parseAgentSources(raw: string | string[]): AgentSource[] {
       }
       if (!VALID_AGENT_SOURCES.has(normalized as AgentSource)) {
         throw new Error(
-          `Invalid --source '${part.trim()}'. Expected one of: ${[...VALID_AGENT_SOURCES].join("|")}.`,
+          `Invalid ${flagName} '${part.trim()}'. Expected one of: ${[...VALID_AGENT_SOURCES].join("|")}.`,
         );
       }
       const typed = normalized as AgentSource;
@@ -49,24 +49,53 @@ export function parseAgentSources(raw: string | string[]): AgentSource[] {
   }
   if (ordered.length === 0) {
     throw new Error(
-      `Empty --source value. Expected one of: ${[...VALID_AGENT_SOURCES].join("|")}.`,
+      `Empty ${flagName} value. Expected one of: ${[...VALID_AGENT_SOURCES].join("|")}.`,
     );
   }
   return ordered;
 }
 
 /**
- * Filter discovered targets to only the requested AI agent / repo source stores.
+ * Determine whether an AI agent / file source passes optional include and exclude lists.
+ */
+export function isAgentSourceIncluded(
+  source: AgentSource,
+  sources?: AgentSource[],
+  excludeSources?: AgentSource[],
+): boolean {
+  if (sources && sources.length > 0 && !sources.includes(source)) {
+    return false;
+  }
+  if (excludeSources && excludeSources.length > 0 && excludeSources.includes(source)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Filter discovered targets against optional include (`sources`) and exclude (`excludeSources`) stores.
  */
 export function filterTargetsBySource(
   targets: ScanTarget[],
   sources?: AgentSource[],
+  excludeSources?: AgentSource[],
 ): ScanTarget[] {
-  if (!sources || sources.length === 0) {
+  const hasInclude = Boolean(sources && sources.length > 0);
+  const hasExclude = Boolean(excludeSources && excludeSources.length > 0);
+  if (!hasInclude && !hasExclude) {
     return targets;
   }
-  const allowed = new Set<AgentSource>(sources);
-  return targets.filter((t) => allowed.has(t.source));
+  const allowed = hasInclude ? new Set<AgentSource>(sources) : null;
+  const excluded = hasExclude ? new Set<AgentSource>(excludeSources) : null;
+  return targets.filter((t) => {
+    if (allowed && !allowed.has(t.source)) {
+      return false;
+    }
+    if (excluded?.has(t.source)) {
+      return false;
+    }
+    return true;
+  });
 }
 
 const SKIP_DIRS = new Set([

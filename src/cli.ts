@@ -148,6 +148,7 @@ function helpText(): string {
     "      --agents-only         Audit/clean AI agent stores only (skip general repo source files)",
     "      --repo-only           Audit/clean workspace files only (skip ~/.claude, ~/.codex, ~/.gemini)",
     "      --source <src>        Filter scan/history/clean to agent/file source(s)",
+    "      --exclude-source <s>  Exclude agent/file source(s) from scan/history/clean/badge",
     "      --staged              Scan Git staged files plus repo agent configs",
     "      --diff <ref>          Scan files added/modified relative to git ref (e.g. origin/main)",
     "      --max-commits <n>     Max commits to scan in 'history' mode (default: 50, 1..5000)",
@@ -241,6 +242,7 @@ interface ParsedCli {
   positionals: string[];
   targets: string[];
   sources: AgentSource[];
+  excludeSources: AgentSource[];
   cwd?: string;
   homeDir?: string;
   agentsOnly: boolean;
@@ -296,6 +298,7 @@ function parseArgs(argv: string[]): ParsedCli {
     positionals: [],
     targets: [],
     sources: [],
+    excludeSources: [],
     agentsOnly: false,
     repoOnly: false,
     staged: false,
@@ -395,10 +398,11 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.agentsOnly = true;
     } else if (arg === "--repo-only") {
       parsed.repoOnly = true;
-    } else if (arg === "--source") {
-      for (const s of parseAgentSources(readNextArg(argv, i, arg))) {
-        if (!parsed.sources.includes(s)) {
-          parsed.sources.push(s);
+    } else if (arg === "--source" || arg === "--exclude-source") {
+      const dest = arg === "--exclude-source" ? parsed.excludeSources : parsed.sources;
+      for (const s of parseAgentSources(readNextArg(argv, i, arg), arg)) {
+        if (!dest.includes(s)) {
+          dest.push(s);
         }
       }
       i++;
@@ -662,6 +666,7 @@ async function main(): Promise<void> {
       homeDir: cli.homeDir,
       targets: combinedTargets.length > 0 ? combinedTargets : undefined,
       sources: cli.sources.length > 0 ? cli.sources : undefined,
+      excludeSources: cli.excludeSources.length > 0 ? cli.excludeSources : undefined,
       agentsOnly: cli.agentsOnly,
       repoOnly: cli.repoOnly,
       rulesFile: cli.rulesFile,
@@ -695,6 +700,7 @@ async function main(): Promise<void> {
       homeDir: cli.homeDir,
       targets: combinedTargets.length > 0 ? combinedTargets : undefined,
       sources: cli.sources.length > 0 ? cli.sources : undefined,
+      excludeSources: cli.excludeSources.length > 0 ? cli.excludeSources : undefined,
       agentsOnly: cli.agentsOnly,
       repoOnly: cli.repoOnly,
       write: cli.write,
@@ -800,6 +806,7 @@ async function main(): Promise<void> {
       pathSpec: cli.pathSpec,
       maxCommits: cli.maxCommits,
       sources: cli.sources.length > 0 ? cli.sources : undefined,
+      excludeSources: cli.excludeSources.length > 0 ? cli.excludeSources : undefined,
       ignoreRules: cli.ignoreRules,
       rulesFile: cli.rulesFile,
       customRules,
@@ -816,6 +823,7 @@ async function main(): Promise<void> {
     homeDir: cli.homeDir,
     targets: combinedTargets.length > 0 ? combinedTargets : undefined,
     sources: cli.sources.length > 0 ? cli.sources : undefined,
+    excludeSources: cli.excludeSources.length > 0 ? cli.excludeSources : undefined,
     agentsOnly: cli.agentsOnly,
     repoOnly: cli.repoOnly,
     staged: cli.staged,

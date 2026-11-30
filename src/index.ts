@@ -12,6 +12,7 @@ export {
   classifyPathSource,
   discoverScanTargets,
   filterTargetsBySource,
+  isAgentSourceIncluded,
   parseAgentSources,
   RECOMMENDED_GITIGNORE_ENTRIES,
   VALID_AGENT_SOURCES,

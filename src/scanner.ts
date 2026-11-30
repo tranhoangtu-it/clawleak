@@ -7,6 +7,7 @@ import {
   classifyPathSource,
   discoverScanTargets,
   filterTargetsBySource,
+  isAgentSourceIncluded,
 } from "./discovery.js";
 import { maskSecret, secretFingerprint } from "./entropy.js";
 import { BUILTIN_RULES } from "./rules.js";
@@ -22,7 +23,7 @@ import {
   type Severity,
 } from "./types.js";
 
-export const TOOL_VERSION = "1.23.0";
+export const TOOL_VERSION = "1.24.0";
 export { collectLineMatches, type RawMatch };
 
 interface IgnoreConfig {
@@ -288,7 +289,11 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
   const maxBytes = options.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE_BYTES;
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
   const customRules = options.customRules ?? loadCustomRules(cwd, options.rulesFile);
-  const targets = filterTargetsBySource(discoverScanTargets(options), options.sources);
+  const targets = filterTargetsBySource(
+    discoverScanTargets(options),
+    options.sources,
+    options.excludeSources,
+  );
 
   const countsByStore = new Map<AgentSource, number>();
   const allFindings: Finding[] = [];
@@ -361,11 +366,18 @@ export function scanWorkspace(options: ScanOptions = {}): ScanReport {
     countsBySource[f.source] = (countsBySource[f.source] ?? 0) + 1;
   }
 
-  const sourceFilter =
-    options.sources && options.sources.length > 0 ? new Set<AgentSource>(options.sources) : null;
+  const hasSourceScope =
+    Boolean(options.sources && options.sources.length > 0) ||
+    Boolean(options.excludeSources && options.excludeSources.length > 0);
   const rawGitIssues = options.targets && options.targets.length > 0 ? [] : auditGitHygiene(cwd);
-  const gitIssues = sourceFilter
-    ? rawGitIssues.filter((g) => sourceFilter.has(classifyPathSource(path.join(cwd, g.path))))
+  const gitIssues = hasSourceScope
+    ? rawGitIssues.filter((g) =>
+        isAgentSourceIncluded(
+          classifyPathSource(path.join(cwd, g.path)),
+          options.sources,
+          options.excludeSources,
+        ),
+      )
     : rawGitIssues;
   const hygiene = computeHygieneScore(filteredFindings, gitIssues);
 

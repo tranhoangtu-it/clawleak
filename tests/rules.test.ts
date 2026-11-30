@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 140 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(140);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(140);
+  it("exports 145 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(145);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(145);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(140);
-    expect(summary.providers).toBeGreaterThanOrEqual(92);
+    expect(summary.total).toBe(145);
+    expect(summary.providers).toBeGreaterThanOrEqual(97);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(140);
+    ).toBe(145);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(140);
+    ).toBe(145);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -829,6 +829,37 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "scalingo-api-token",
       "modrinth-pat",
       "figma-oauth-token",
+    ]);
+  });
+
+  it("detects v1.24.0 Shippo, EasyPost, Cal.com, Harness PAT, and Dropbox tokens without collisions", () => {
+    const shippoTok = ["shippo", "live", "a4f9c2e8b1d7036a5c9e4f8b2d1a7c3e908f12ab"].join("_");
+    const easypostKey = `EZAK${"a4f9c2e8b1d7036a5c9e4f8b2d1a7c3e908f12ab4c7e5d2a1b3f60"}`;
+    const calcomKey = ["cal", "live", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN"].join("_");
+    const harnessPat = [
+      "pat",
+      "9xK2mP4qR7vL1nW5tY3bZ6",
+      "cF0hJ8dG2sQ4vN9pL1mR7a8b",
+      "2kP5vW8nQ3zM6rT9xH4j",
+    ].join(".");
+    const dropboxTok = [
+      "sl",
+      "B9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1mR7a8b9c0d1E3f5g7H9j2K4m6N8p0Q2r4S6t8U0v2W4x6Y8z1A3c5E7g9J1k3M5n7P9q1R3s5T7u9V1w3X5y7Z9a2c4e6",
+    ].join(".");
+    const sample = [
+      `SHIPPO=${shippoTok}`,
+      `EASYPOST=${easypostKey}`,
+      `CALCOM=${calcomKey}`,
+      `HARNESS=${harnessPat}`,
+      `DROPBOX=${dropboxTok}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "shippo-api-token",
+      "easypost-api-key",
+      "calcom-api-key",
+      "harness-pat",
+      "dropbox-access-token",
     ]);
   });
 });

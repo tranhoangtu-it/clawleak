@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.23.0");
+    expect(ver.stdout.trim()).toBe("1.24.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -39,6 +39,7 @@ describe("clawleak compiled CLI E2E", () => {
     expect(help.stdout).toContain("clawleak history");
     expect(help.stdout).toContain("clawleak init");
     expect(help.stdout).toContain("--source <src>");
+    expect(help.stdout).toContain("--exclude-source <s>");
     expect(help.stdout).toContain("--diff <ref>");
     expect(help.stdout).toContain("--format <fmt>");
     expect(help.stdout).toContain("--junit");
@@ -55,7 +56,7 @@ describe("clawleak compiled CLI E2E", () => {
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(140);
+    expect(parsed.count).toBe(145);
 
     const critRules = spawnSync(
       "node",
@@ -388,14 +389,14 @@ describe("clawleak compiled CLI E2E", () => {
       bySeverity: Record<string, number>;
       byCategory: Record<string, number>;
     };
-    expect(statsPayload.total).toBe(141);
-    expect(statsPayload.providers).toBeGreaterThanOrEqual(92);
+    expect(statsPayload.total).toBe(146);
+    expect(statsPayload.providers).toBeGreaterThanOrEqual(97);
 
     const statsText = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats"], {
       encoding: "utf-8",
     });
     expect(statsText.status).toBe(0);
-    expect(statsText.stdout).toContain("Rule coverage: 141 rule(s) across");
+    expect(statsText.stdout).toContain("Rule coverage: 146 rule(s) across");
 
     const sortedRules = spawnSync(
       "node",
@@ -531,5 +532,69 @@ describe("clawleak compiled CLI E2E", () => {
     });
     expect(badMinScore.status).toBe(2);
     expect(badMinScore.stderr).toContain("Expected integer 0..100");
+
+    const exclBox = makeSandbox();
+    fs.writeFileSync(path.join(exclBox.cwd, ".env"), `GH=${SYNTH_GH}\n`);
+    const exclCursor = path.join(exclBox.cwd, ".cursor", "mcp.json");
+    fs.mkdirSync(path.dirname(exclCursor), { recursive: true });
+    fs.writeFileSync(
+      exclCursor,
+      JSON.stringify({ mcpServers: { gh: { env: { GITHUB_TOKEN: SYNTH_GH } } } }),
+    );
+    const exclScan = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "scan",
+        "--cwd",
+        exclBox.cwd,
+        "--home",
+        exclBox.homeDir,
+        "--exclude-source",
+        "dotenv",
+        "--json",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(exclScan.status).toBe(0);
+    const exclFindings = (JSON.parse(exclScan.stdout) as { findings: Array<{ source: string }> })
+      .findings;
+    expect(exclFindings.length).toBeGreaterThanOrEqual(1);
+    expect(exclFindings.every((f) => f.source !== "dotenv")).toBe(true);
+
+    const exclClean = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "clean",
+        "--cwd",
+        exclBox.cwd,
+        "--home",
+        exclBox.homeDir,
+        "--exclude-source",
+        "cursor,dotenv",
+        "--json",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(exclClean.status).toBe(0);
+    expect((JSON.parse(exclClean.stdout) as { totalRedactions: number }).totalRedactions).toBe(0);
+
+    const badExclSource = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "scan",
+        "--cwd",
+        exclBox.cwd,
+        "--home",
+        exclBox.homeDir,
+        "--exclude-source",
+        "bogus",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(badExclSource.status).toBe(2);
+    expect(badExclSource.stderr).toContain("Invalid --exclude-source");
   });
 });

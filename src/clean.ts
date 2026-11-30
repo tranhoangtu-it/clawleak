@@ -44,12 +44,14 @@ export function cleanFiles(options: CleanOptions = {}): CleanReport {
       homeDir: options.homeDir,
       targets: options.targets,
       sources: options.sources,
+      excludeSources: options.excludeSources,
       agentsOnly: options.agentsOnly,
       repoOnly: options.repoOnly,
       includeHome: options.includeHome,
       includeRepo: options.includeRepo,
     }),
     options.sources,
+    options.excludeSources,
   );
 
   const results: CleanFileResult[] = [];

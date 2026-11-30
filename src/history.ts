@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { filterFindingsByBaseline, loadBaseline } from "./baseline.js";
-import { classifyPathSource } from "./discovery.js";
+import { classifyPathSource, isAgentSourceIncluded } from "./discovery.js";
 import {
   TOOL_VERSION,
   computeHygieneScore,
@@ -87,8 +87,6 @@ export function scanGitHistory(options: HistoryScanOptions = {}): ScanReport {
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
   const customRules = options.customRules ?? loadCustomRules(cwd, options.rulesFile);
-  const sourceFilter =
-    options.sources && options.sources.length > 0 ? new Set<AgentSource>(options.sources) : null;
 
   const args = [
     "log",
@@ -158,7 +156,7 @@ export function scanGitHistory(options: HistoryScanOptions = {}): ScanReport {
       }
 
       const source = classifyPathSource(currentFile);
-      if (sourceFilter && !sourceFilter.has(source)) {
+      if (!isAgentSourceIncluded(source, options.sources, options.excludeSources)) {
         currentLine++;
         continue;
       }
