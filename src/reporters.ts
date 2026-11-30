@@ -182,6 +182,10 @@ export function formatSarifReport(report: ScanReport, extraRules: SecretRule[] =
   return `${JSON.stringify(sarif, null, 2)}\n`;
 }
 
+function escapeMd(raw: string): string {
+  return raw.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+
 export function formatMarkdownReport(report: ScanReport): string {
   const lines: string[] = [
     "## clawleak Security Audit",
@@ -194,6 +198,9 @@ export function formatMarkdownReport(report: ScanReport): string {
           `- **Stores Audited:** ${report.discoveredStores.map((s) => `\`${s.source}\` (${s.count})`).join(", ")}`,
         ]
       : []),
+    ...(report.gitIssues.length > 0
+      ? [`- **Git Hygiene Warnings:** \`${report.gitIssues.length}\``]
+      : []),
     ...(report.baselineSuppressed && report.baselineSuppressed > 0
       ? [`- **Baseline Suppressed:** \`${report.baselineSuppressed}\``]
       : []),
@@ -204,9 +211,8 @@ export function formatMarkdownReport(report: ScanReport): string {
     lines.push("| Severity | Rule | Store | Location | Preview |");
     lines.push("|---|---|---|---|---|");
     for (const f of report.findings) {
-      const safePreview = f.maskedPreview.replace(/\|/g, "\\|");
       lines.push(
-        `| \`${f.severity}\` | \`${f.id}\` | \`${f.source}\` | \`${f.file}:${f.line}\` | \`${safePreview}\` |`,
+        `| \`${f.severity}\` | \`${f.id}\` | \`${f.source}\` | \`${escapeMd(f.file)}:${f.line}\` | \`${escapeMd(f.maskedPreview)}\` |`,
       );
     }
     lines.push("");
@@ -217,7 +223,9 @@ export function formatMarkdownReport(report: ScanReport): string {
   if (report.gitIssues.length > 0) {
     lines.push("### Git Hygiene Warnings", "");
     for (const issue of report.gitIssues) {
-      lines.push(`- **${issue.path}** (${issue.severity}): ${issue.recommendation}`);
+      lines.push(
+        `- **${escapeMd(issue.path)}** (${issue.severity}): ${escapeMd(issue.recommendation)}`,
+      );
     }
     lines.push("");
   }

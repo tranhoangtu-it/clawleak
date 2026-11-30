@@ -199,6 +199,32 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     const cleanMd = formatMarkdownReport(cleanReport);
     expect(cleanMd).toContain("No plaintext secrets or Git hygiene issues detected.");
 
+    const firstFinding = report.findings[0];
+    expect(firstFinding).toBeDefined();
+    if (!firstFinding) throw new Error("expected finding");
+    const mdGitReport = formatMarkdownReport({
+      ...cleanReport,
+      findings: [
+        {
+          ...firstFinding,
+          file: "dir|name/.env",
+          maskedPreview: "ghp_ab|cd",
+        },
+      ],
+      gitIssues: [
+        {
+          path: "secrets|dir/.env",
+          severity: "high",
+          trackedInGit: true,
+          recommendation: "Untrack | scrub git history",
+        },
+      ],
+    });
+    expect(mdGitReport).toContain("- **Git Hygiene Warnings:** `1`");
+    expect(mdGitReport).toContain("`dir\\|name/.env:1`");
+    expect(mdGitReport).toContain("`ghp_ab\\|cd`");
+    expect(mdGitReport).toContain("**secrets\\|dir/.env** (high): Untrack \\| scrub git history");
+
     const badge = JSON.parse(formatBadgeJson(report)) as {
       schemaVersion: number;
       label: string;
