@@ -15,7 +15,14 @@ import {
   formatSarifReport,
   formatTextReport,
 } from "./reporters.js";
-import { BUILTIN_RULES, VALID_RULE_CATEGORIES, filterRules, summarizeRules } from "./rules.js";
+import {
+  BUILTIN_RULES,
+  type RuleSortField,
+  VALID_RULE_CATEGORIES,
+  VALID_RULE_SORTS,
+  filterRules,
+  summarizeRules,
+} from "./rules.js";
 import { TOOL_VERSION, loadCustomRules, scanWorkspace } from "./scanner.js";
 import {
   type AgentSource,
@@ -57,6 +64,15 @@ function parseRuleCategory(val: string | undefined, flagName: string): RuleCateg
     );
   }
   return val as RuleCategory;
+}
+
+function parseRuleSort(val: string | undefined, flagName: string): RuleSortField {
+  if (!val || !VALID_RULE_SORTS.has(val as RuleSortField)) {
+    throw new Error(
+      `Invalid value '${val ?? ""}' for ${flagName}. Expected id|provider|severity|category.`,
+    );
+  }
+  return val as RuleSortField;
 }
 
 function parseDoctorThreshold(val: string | undefined, flagName: string): "warning" | "error" {
@@ -116,6 +132,7 @@ function helpText(): string {
     "      --category <cat>      Filter 'rules' by category (ai-llm|cloud-vcs|infra-auth|agent-config)",
     "      --severity <lvl>      Filter 'rules' by severity (critical|high|medium|low)",
     "      --provider <name>     Filter 'rules' by provider name substring (e.g. Slack)",
+    "      --sort <field>        Sort 'rules' by id|provider|severity|category",
     "      --limit <n>           Limit maximum number of 'rules' returned (1..5000)",
     "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
     "      --stats               Summarize 'rules' totals by severity and category",
@@ -206,6 +223,7 @@ interface ParsedCli {
   ruleCategory?: RuleCategory;
   ruleSeverity?: Severity;
   ruleProvider?: string;
+  ruleSort?: RuleSortField;
   ruleLimit?: number;
   ruleQuery?: string;
   stats: boolean;
@@ -368,6 +386,9 @@ function parseArgs(argv: string[]): ParsedCli {
     } else if (arg === "--provider") {
       parsed.ruleProvider = readNextArg(argv, i, arg);
       i++;
+    } else if (arg === "--sort") {
+      parsed.ruleSort = parseRuleSort(readNextArg(argv, i, arg), arg);
+      i++;
     } else if (arg === "--limit") {
       parsed.ruleLimit = parseBoundedIntFlag(readNextArg(argv, i, arg), arg);
       i++;
@@ -519,6 +540,7 @@ async function main(): Promise<void> {
       category: cli.ruleCategory,
       severity: cli.ruleSeverity,
       provider: cli.ruleProvider,
+      sort: cli.ruleSort,
       limit: cli.ruleLimit,
       query: cli.ruleQuery,
     });

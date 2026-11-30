@@ -1,10 +1,25 @@
-import type { AgentSource, RuleCategory, SecretRule, Severity } from "./types.js";
+import {
+  type AgentSource,
+  type RuleCategory,
+  SEVERITY_RANK,
+  type SecretRule,
+  type Severity,
+} from "./types.js";
 
 export const VALID_RULE_CATEGORIES: ReadonlySet<RuleCategory> = new Set([
   "ai-llm",
   "cloud-vcs",
   "infra-auth",
   "agent-config",
+]);
+
+export type RuleSortField = "id" | "provider" | "severity" | "category";
+
+export const VALID_RULE_SORTS: ReadonlySet<RuleSortField> = new Set([
+  "id",
+  "provider",
+  "severity",
+  "category",
 ]);
 
 export interface RulesSummary {
@@ -49,6 +64,7 @@ export interface RuleFilterOptions {
   query?: string;
   severity?: Severity;
   provider?: string;
+  sort?: RuleSortField;
   limit?: number;
 }
 
@@ -74,6 +90,18 @@ export function filterRules(rules: SecretRule[], options: RuleFilterOptions = {}
     }
     return true;
   });
+  if (options.sort) {
+    const sortBy = options.sort;
+    filtered.sort((a, b) => {
+      if (sortBy === "severity") {
+        return SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.id.localeCompare(b.id);
+      }
+      if (sortBy === "id") {
+        return a.id.localeCompare(b.id);
+      }
+      return a[sortBy].localeCompare(b[sortBy]) || a.id.localeCompare(b.id);
+    });
+  }
   return options.limit !== undefined ? filtered.slice(0, options.limit) : filtered;
 }
 
@@ -1183,5 +1211,60 @@ export const BUILTIN_RULES: SecretRule[] = [
     pattern: /\bCFPAT-[A-Za-z0-9_-]{43}\b/g,
     minEntropy: 3.3,
     redactionTag: "CONTENTFUL_PAT",
+  },
+  {
+    id: "atlassian-api-token",
+    name: "Atlassian Cloud API Token",
+    provider: "Atlassian",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Atlassian Jira/Confluence Cloud scoped API token (ATATT3*).",
+    pattern: /\bATATT3[A-Za-z0-9_-]{40,220}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "ATLASSIAN_API_TOKEN",
+  },
+  {
+    id: "deno-deploy-token",
+    name: "Deno Deploy Access Token",
+    provider: "Deno",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Deno Deploy personal access token (ddp_*).",
+    pattern: /\bddp_[A-Za-z0-9]{32,64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "DENO_DEPLOY_TOKEN",
+  },
+  {
+    id: "gitlab-runner-token",
+    name: "GitLab Runner Authentication Token",
+    provider: "GitLab",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "GitLab runner authentication token (glrt-*).",
+    pattern: /\bglrt-[A-Za-z0-9_-]{20,64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "GITLAB_RUNNER_TOKEN",
+  },
+  {
+    id: "rubygems-api-key",
+    name: "RubyGems API Key",
+    provider: "RubyGems",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "RubyGems.org publishing API key (rubygems_*).",
+    pattern: /\brubygems_[a-f0-9]{48}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "RUBYGEMS_API_KEY",
+  },
+  {
+    id: "onepassword-service-token",
+    name: "1Password Service Account Token",
+    provider: "1Password",
+    severity: "critical",
+    category: "infra-auth",
+    description: "1Password Service Account authentication token (ops_eyJ*).",
+    pattern: /\bops_eyJ[A-Za-z0-9+/=_-]{48,512}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "ONEPASSWORD_SERVICE_TOKEN",
   },
 ];

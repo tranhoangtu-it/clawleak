@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 100 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(100);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(100);
+  it("exports 105 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(105);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(105);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -461,20 +461,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(100);
-    expect(summary.providers).toBeGreaterThanOrEqual(72);
+    expect(summary.total).toBe(105);
+    expect(summary.providers).toBeGreaterThanOrEqual(76);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(100);
+    ).toBe(105);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(100);
+    ).toBe(105);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -572,7 +572,52 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       `STRIPE_WH=${["whsec", "tooshort"].join("_")}`,
       `NETLIFY=${["nfp", "tooshort"].join("_")}`,
       `CONTENTFUL=${["CFPAT", "tooshort"].join("-")}`,
+      `ATLASSIAN=${["ATATT3", "short"].join("")}`,
+      `DENO=${["ddp", "short"].join("_")}`,
+      `GITLAB_RUNNER=${["glrt", "short"].join("-")}`,
+      `RUBYGEMS=${["rubygems", "nothex0123"].join("_")}`,
+      `ONEPASS=${["ops", "eyJshort"].join("_")}`,
     ].join("\n");
     expect(scanText(sample, { file: ".env", source: "dotenv" })).toHaveLength(0);
+  });
+
+  it("detects v1.16.0 Atlassian, Deno Deploy, GitLab Runner, RubyGems, and 1Password tokens without colliding with gitlab-pat", () => {
+    const atlassianTok = ["ATATT3", "xFfGF09aB3cD5eF7gH9jK1mN3pQ5rS7tU9vW1xY3zAbC"].join("");
+    const denoTok = ["ddp", "8aB3cD5eF7gH9jK1mN3pQ5rS7tU9vW1xY3z"].join("_");
+    const glRunner = ["glrt", "9xK2mP4qR7vL1nW5tY3bZ6cF"].join("-");
+    const rubyKey = ["rubygems", "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"].join("_");
+    const onePass = [
+      "ops",
+      "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9_9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2s",
+    ].join("_");
+    const sample = [
+      `ATLASSIAN=${atlassianTok}`,
+      `DENO=${denoTok}`,
+      `RUNNER=${glRunner}`,
+      `GEMS=${rubyKey}`,
+      `ONEPASS=${onePass}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "atlassian-api-token",
+      "deno-deploy-token",
+      "gitlab-runner-token",
+      "rubygems-api-key",
+      "onepassword-service-token",
+    ]);
+  });
+
+  it("sorts filtered rules by severity and id without mutating input", () => {
+    const sorted = filterRules(BUILTIN_RULES, {
+      provider: "GitLab",
+      sort: "severity",
+    });
+    expect(sorted.map((r) => r.id)).toEqual(["gitlab-pat", "gitlab-runner-token"]);
+    const byIdDescProvider = filterRules(BUILTIN_RULES, {
+      provider: "Slack",
+      sort: "id",
+      limit: 2,
+    });
+    expect(byIdDescProvider.map((r) => r.id)).toEqual(["slack-app-level-token", "slack-token"]);
   });
 });
