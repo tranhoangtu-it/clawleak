@@ -71,6 +71,7 @@ export interface RuleFilterOptions {
   minSeverity?: Severity;
   provider?: string;
   excludeProvider?: string;
+  excludeIds?: string[];
   sort?: RuleSortField;
   order?: RuleSortOrder;
   limit?: number;
@@ -84,7 +85,13 @@ export function filterRules(rules: SecretRule[], options: RuleFilterOptions = {}
     .split(",")
     .map((p) => p.trim().toLowerCase())
     .filter(Boolean);
+  const excludedIdSet = new Set(
+    (options.excludeIds ?? []).map((id) => id.trim().toLowerCase()).filter(Boolean),
+  );
   const filtered = rules.filter((r) => {
+    if (excludedIdSet.size > 0 && excludedIdSet.has(r.id.toLowerCase())) {
+      return false;
+    }
     if (options.category && r.category !== options.category) {
       return false;
     }
@@ -1847,5 +1854,60 @@ export const BUILTIN_RULES: SecretRule[] = [
     pattern: /\bsecret-(?:live|test)-[A-Za-z0-9_-]{24,64}\b/g,
     minEntropy: 3.5,
     redactionTag: "STYTCH_SECRET_KEY",
+  },
+  {
+    id: "cartesia-api-key",
+    name: "Cartesia API Key",
+    provider: "Cartesia",
+    severity: "high",
+    category: "ai-llm",
+    description: "Cartesia Sonic voice AI API key (sk_car_*).",
+    pattern: /\bsk_car_[A-Za-z0-9]{20,64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "CARTESIA_API_KEY",
+  },
+  {
+    id: "scrapfly-api-key",
+    name: "Scrapfly API Key",
+    provider: "Scrapfly",
+    severity: "high",
+    category: "ai-llm",
+    description: "Scrapfly web scraping and MCP API key (scp-live-* / scp-test-*).",
+    pattern: /\bscp-(?:live|test)-[a-f0-9]{32}\b/g,
+    minEntropy: 3.2,
+    redactionTag: "SCRAPFLY_API_KEY",
+  },
+  {
+    id: "tinybird-auth-token",
+    name: "Tinybird Auth Token",
+    provider: "Tinybird",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Tinybird real-time analytics workspace token (p.eyJ*).",
+    pattern: /\bp\.eyJ[A-Za-z0-9_-]{20,120}\.[A-Za-z0-9_-]{20,80}\b/g,
+    minEntropy: 3.5,
+    redactionTag: "TINYBIRD_AUTH_TOKEN",
+  },
+  {
+    id: "tailscale-oauth-secret",
+    name: "Tailscale OAuth Client Secret",
+    provider: "Tailscale",
+    severity: "high",
+    category: "infra-auth",
+    description: "Tailscale OAuth client secret (tskey-client-*).",
+    pattern: /\btskey-client-[A-Za-z0-9]{8,24}-[A-Za-z0-9]{24,48}\b/g,
+    minEntropy: 3.5,
+    redactionTag: "TAILSCALE_OAUTH_SECRET",
+  },
+  {
+    id: "svix-auth-token",
+    name: "Svix Webhook Auth Token",
+    provider: "Svix",
+    severity: "high",
+    category: "infra-auth",
+    description: "Svix webhook management authentication token (testsk_* / ek_*).",
+    pattern: /\b(?:testsk|ek)_[A-Za-z0-9_-]{24,64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "SVIX_AUTH_TOKEN",
   },
 ];

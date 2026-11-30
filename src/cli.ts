@@ -182,7 +182,7 @@ function helpText(): string {
     "      --only-issues         Show only warning/error checks in 'doctor' output",
     "      --only-check <csv>    Include only specific check IDs in 'doctor' audit & exit code",
     "      --exclude-check <csv> Exclude specific check IDs from 'doctor' audit & exit code",
-    "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
+    "      --ignore-rule <id>    Ignore specific rule ID(s) across scan, history, clean, badge & rules (CSV or repeatable)",
     "      --format <fmt>        Output format: text|json|sarif|markdown|junit",
     "      --json                Output structured JSON report (secrets always masked)",
     "      --sarif               Output SARIF 2.1.0 for GitHub Code Scanning",
@@ -407,7 +407,12 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.failOnRaw = readNextArg(argv, i, arg);
       i++;
     } else if (arg === "--ignore-rule") {
-      parsed.ignoreRules.push(readNextArg(argv, i, arg));
+      for (const id of readNextArg(argv, i, arg).split(",")) {
+        const trimmed = id.trim();
+        if (trimmed && !parsed.ignoreRules.includes(trimmed)) {
+          parsed.ignoreRules.push(trimmed);
+        }
+      }
       i++;
     } else if (arg === "--command-prefix") {
       parsed.commandPrefix = readNextArg(argv, i, arg);
@@ -649,6 +654,7 @@ async function main(): Promise<void> {
       minSeverity: cli.minSeverity,
       provider: cli.ruleProvider,
       excludeProvider: cli.excludeProvider,
+      excludeIds: cli.ignoreRules.length > 0 ? cli.ignoreRules : undefined,
       sort: cli.ruleSort,
       order: cli.ruleOrder,
       limit: cli.ruleLimit,

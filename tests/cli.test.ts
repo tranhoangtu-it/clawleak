@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.26.0");
+    expect(ver.stdout.trim()).toBe("1.27.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -56,7 +56,21 @@ describe("clawleak compiled CLI E2E", () => {
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(155);
+    expect(parsed.count).toBe(160);
+
+    const ignoredRulesCli = spawnSync(
+      "node",
+      [CLI_PATH, "rules", "--ignore-rule", "openai-api-key,anthropic-api-key", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(ignoredRulesCli.status).toBe(0);
+    const ignoredParsed = JSON.parse(ignoredRulesCli.stdout) as {
+      count: number;
+      rules: Array<{ id: string }>;
+    };
+    expect(ignoredParsed.count).toBe(158);
+    expect(ignoredParsed.rules.some((r) => r.id === "openai-api-key")).toBe(false);
+    expect(ignoredParsed.rules.some((r) => r.id === "anthropic-api-key")).toBe(false);
 
     const critRules = spawnSync(
       "node",
@@ -389,14 +403,14 @@ describe("clawleak compiled CLI E2E", () => {
       bySeverity: Record<string, number>;
       byCategory: Record<string, number>;
     };
-    expect(statsPayload.total).toBe(156);
+    expect(statsPayload.total).toBe(161);
     expect(statsPayload.providers).toBeGreaterThanOrEqual(97);
 
     const statsText = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats"], {
       encoding: "utf-8",
     });
     expect(statsText.status).toBe(0);
-    expect(statsText.stdout).toContain("Rule coverage: 156 rule(s) across");
+    expect(statsText.stdout).toContain("Rule coverage: 161 rule(s) across");
 
     const sortedRules = spawnSync(
       "node",

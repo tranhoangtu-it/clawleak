@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 155 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(155);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(155);
+  it("exports 160 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(160);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(160);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(155);
+    expect(summary.total).toBe(160);
     expect(summary.providers).toBeGreaterThanOrEqual(97);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(155);
+    ).toBe(160);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(155);
+    ).toBe(160);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -915,5 +915,40 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
     const descRules = filterRules(BUILTIN_RULES, { provider: "Slack", sort: "id", order: "desc" });
     expect(descRules[0]?.id).toBe("slack-webhook");
+  });
+
+  it("detects v1.27.0 Cartesia, Scrapfly, Tinybird, Tailscale OAuth, and Svix tokens without collisions", () => {
+    const cartesiaTok = ["sk", "car", "9xK2mP4qR7vL1nW5tY3bZ6cF"].join("_");
+    const scrapflyTok = ["scp", "live", "a4f9c2e8b1d7036a5c9e4f8b2d1a7c3e"].join("-");
+    const tinybirdTok = [
+      "p",
+      "eyJ1IjogIjEyMzQ1NiIsICJpZCI6ICI5ZjhlN2Q2YyJ9",
+      "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG",
+    ].join(".");
+    const tailscaleOAuth = ["tskey", "client", "9xK2mP4qR7vL", "1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1"].join(
+      "-",
+    );
+    const svixTok = ["testsk", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG"].join("_");
+    const sample = [
+      `CARTESIA=${cartesiaTok}`,
+      `SCRAPFLY=${scrapflyTok}`,
+      `TINYBIRD=${tinybirdTok}`,
+      `TAILSCALE_OAUTH=${tailscaleOAuth}`,
+      `SVIX=${svixTok}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "cartesia-api-key",
+      "scrapfly-api-key",
+      "tinybird-auth-token",
+      "tailscale-oauth-secret",
+      "svix-auth-token",
+    ]);
+
+    const slackFiltered = filterRules(BUILTIN_RULES, {
+      provider: "Slack",
+      excludeIds: ["slack-token", "SLACK-WEBHOOK"],
+    });
+    expect(slackFiltered.map((r) => r.id)).toEqual(["slack-app-level-token"]);
   });
 });
