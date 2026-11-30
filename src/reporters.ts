@@ -204,11 +204,14 @@ export function formatMarkdownReport(report: ScanReport): string {
     lines.push("| Severity | Rule | Store | Location | Preview |");
     lines.push("|---|---|---|---|---|");
     for (const f of report.findings) {
+      const safePreview = f.maskedPreview.replace(/\|/g, "\\|");
       lines.push(
-        `| \`${f.severity}\` | \`${f.id}\` | \`${f.source}\` | \`${f.file}:${f.line}\` | \`${f.maskedPreview}\` |`,
+        `| \`${f.severity}\` | \`${f.id}\` | \`${f.source}\` | \`${f.file}:${f.line}\` | \`${safePreview}\` |`,
       );
     }
     lines.push("");
+  } else if (report.gitIssues.length === 0) {
+    lines.push("No plaintext secrets or Git hygiene issues detected.", "");
   }
 
   if (report.gitIssues.length > 0) {

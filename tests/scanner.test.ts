@@ -196,6 +196,9 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     expect(junitPass).toContain('tests="1" failures="0"');
     expect(junitPass).toContain('name="secret-hygiene-audit"');
 
+    const cleanMd = formatMarkdownReport(cleanReport);
+    expect(cleanMd).toContain("No plaintext secrets or Git hygiene issues detected.");
+
     const badge = JSON.parse(formatBadgeJson(report)) as {
       schemaVersion: number;
       label: string;
