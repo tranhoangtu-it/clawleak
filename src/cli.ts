@@ -142,7 +142,7 @@ function helpText(): string {
     "      --baseline <file>     Suppress known findings in baseline JSON (.clawleak-baseline.json)",
     "      --write-baseline <f>  Save current findings snapshot into a baseline JSON file",
     "      --no-baseline         Ignore .clawleak-baseline.json auto-loading during scan",
-    "      --min-severity <lvl>  Filter findings >= critical|high|medium|low",
+    "      --min-severity <lvl>  Filter findings or 'rules' >= critical|high|medium|low",
     "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
     "      --only-issues         Show only warning/error checks in 'doctor' output",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
@@ -556,6 +556,7 @@ async function main(): Promise<void> {
     const allRules = filterRules(sourceRules, {
       category: cli.ruleCategory,
       severity: cli.ruleSeverity,
+      minSeverity: cli.minSeverity,
       provider: cli.ruleProvider,
       excludeProvider: cli.excludeProvider,
       sort: cli.ruleSort,

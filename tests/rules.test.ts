@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 120 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(120);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(120);
+  it("exports 125 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(125);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(125);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -461,20 +461,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(120);
-    expect(summary.providers).toBeGreaterThanOrEqual(86);
+    expect(summary.total).toBe(125);
+    expect(summary.providers).toBeGreaterThanOrEqual(88);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(120);
+    ).toBe(125);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(120);
+    ).toBe(125);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -708,5 +708,32 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     const filtered = filterRules(BUILTIN_RULES, { excludeProvider: "GitLab, Slack" });
     expect(filtered.some((r) => r.provider === "GitLab" || r.provider === "Slack")).toBe(false);
     expect(filtered.length).toBeLessThan(BUILTIN_RULES.length);
+  });
+
+  it("detects v1.20.0 CircleCI v2, Alibaba Cloud, Shopify Custom/Shared, and Hookdeck keys and filters minSeverity", () => {
+    const ccipat = ["CCIPAT", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9p"].join("_");
+    const aliKey = ["LTAI5t", "9xK2mP4qR7vL1nW5tY"].join("");
+    const shopCustom = ["shpca", "9a4f1c8e2b7d036a5c1f4e8b2d9a7c3e"].join("_");
+    const shopShared = ["shpss", "8e2b7d036a5c1f4e9a4f1c2d9a7c3e6b"].join("_");
+    const hookdeck = ["hkdk", "live", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN"].join("_");
+    const sample = [
+      `CCI=${ccipat}`,
+      `ALI=${aliKey}`,
+      `SHOP_C=${shopCustom}`,
+      `SHOP_S=${shopShared}`,
+      `HDK=${hookdeck}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "circleci-pat-v2",
+      "alibaba-cloud-access-key",
+      "shopify-custom-app-token",
+      "shopify-shared-secret",
+      "hookdeck-api-key",
+    ]);
+
+    const criticalOnly = filterRules(BUILTIN_RULES, { minSeverity: "critical" });
+    expect(criticalOnly.length).toBeGreaterThan(0);
+    expect(criticalOnly.every((r) => r.severity === "critical")).toBe(true);
   });
 });

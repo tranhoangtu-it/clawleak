@@ -63,6 +63,7 @@ export interface RuleFilterOptions {
   category?: RuleCategory;
   query?: string;
   severity?: Severity;
+  minSeverity?: Severity;
   provider?: string;
   excludeProvider?: string;
   sort?: RuleSortField;
@@ -81,6 +82,9 @@ export function filterRules(rules: SecretRule[], options: RuleFilterOptions = {}
       return false;
     }
     if (options.severity && r.severity !== options.severity) {
+      return false;
+    }
+    if (options.minSeverity && SEVERITY_RANK[r.severity] < SEVERITY_RANK[options.minSeverity]) {
       return false;
     }
     if (provider && !r.provider.toLowerCase().includes(provider)) {
@@ -1442,5 +1446,60 @@ export const BUILTIN_RULES: SecretRule[] = [
     pattern: /\bAPI-[A-Z0-9]{26,32}\b/g,
     minEntropy: 3.3,
     redactionTag: "OCTOPUS_DEPLOY_API_KEY",
+  },
+  {
+    id: "circleci-pat-v2",
+    name: "CircleCI Personal API Token (v2)",
+    provider: "CircleCI",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "CircleCI v2 personal API token (CCIPAT_*).",
+    pattern: /\bCCIPAT_[A-Za-z0-9_-]{24,64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "CIRCLECI_PAT_V2",
+  },
+  {
+    id: "alibaba-cloud-access-key",
+    name: "Alibaba Cloud AccessKey ID",
+    provider: "Alibaba Cloud",
+    severity: "high",
+    category: "infra-auth",
+    description: "Alibaba Cloud RAM AccessKey ID (LTAI5t*).",
+    pattern: /\bLTAI5t[A-Za-z0-9]{18,24}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "ALIBABA_CLOUD_ACCESS_KEY",
+  },
+  {
+    id: "shopify-custom-app-token",
+    name: "Shopify Custom App Access Token",
+    provider: "Shopify",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "Shopify custom app admin API access token (shpca_*).",
+    pattern: /\bshpca_[a-fA-F0-9]{32}\b/g,
+    minEntropy: 3.2,
+    redactionTag: "SHOPIFY_CUSTOM_APP_TOKEN",
+  },
+  {
+    id: "shopify-shared-secret",
+    name: "Shopify App Shared Secret",
+    provider: "Shopify",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "Shopify app client shared secret (shpss_*).",
+    pattern: /\bshpss_[a-fA-F0-9]{32}\b/g,
+    minEntropy: 3.2,
+    redactionTag: "SHOPIFY_SHARED_SECRET",
+  },
+  {
+    id: "hookdeck-api-key",
+    name: "Hookdeck API Key",
+    provider: "Hookdeck",
+    severity: "high",
+    category: "infra-auth",
+    description: "Hookdeck webhook gateway API key (hkdk_*).",
+    pattern: /\bhkdk_(?:live|test)_[A-Za-z0-9_-]{24,64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "HOOKDECK_API_KEY",
   },
 ];
