@@ -199,20 +199,27 @@ export function filterDoctorChecks(
   report: DoctorReport,
   onlyIssues: boolean,
   excludeCheckIds: string[] = [],
+  includeCheckIds: string[] = [],
 ): DoctorReport {
+  const included = new Set(includeCheckIds.map((id) => id.trim().toLowerCase()).filter(Boolean));
   const excluded = new Set(excludeCheckIds.map((id) => id.trim().toLowerCase()).filter(Boolean));
-  const scoped =
-    excluded.size > 0
-      ? report.checks.filter((c) => !excluded.has(c.id.toLowerCase()))
-      : report.checks;
-  const summary =
-    excluded.size > 0
-      ? {
-          ok: scoped.filter((c) => c.status === "ok").length,
-          warnings: scoped.filter((c) => c.status === "warning").length,
-          errors: scoped.filter((c) => c.status === "error").length,
+  const hasScope = included.size > 0 || excluded.size > 0;
+  const scoped = hasScope
+    ? report.checks.filter((c) => {
+        const id = c.id.toLowerCase();
+        if (included.size > 0 && !included.has(id)) {
+          return false;
         }
-      : report.summary;
+        return !excluded.has(id);
+      })
+    : report.checks;
+  const summary = hasScope
+    ? {
+        ok: scoped.filter((c) => c.status === "ok").length,
+        warnings: scoped.filter((c) => c.status === "warning").length,
+        errors: scoped.filter((c) => c.status === "error").length,
+      }
+    : report.summary;
   const checks = onlyIssues ? scoped.filter((c) => c.status !== "ok") : scoped;
   return {
     ...report,

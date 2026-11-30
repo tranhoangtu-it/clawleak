@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 145 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(145);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(145);
+  it("exports 150 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(150);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(150);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(145);
+    expect(summary.total).toBe(150);
     expect(summary.providers).toBeGreaterThanOrEqual(97);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(145);
+    ).toBe(150);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(145);
+    ).toBe(150);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -860,6 +860,31 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "calcom-api-key",
       "harness-pat",
       "dropbox-access-token",
+    ]);
+  });
+
+  it("detects v1.25.0 Jina AI, RunPod, Gitea, Frame.io, and Mailchimp tokens without collisions", () => {
+    const jinaTok = ["jina", "a4f9c2e8b1d7036a5c9e4f8b2d1a7c3e908f12ab4c7e5d2a"].join("_");
+    const runpodKey = ["rpa", "9K2M4Q7V1N5W3Y6B0C8J2D4S6Q9V1P7L3A8B5K2P"].join("_");
+    const giteaTok = ["gta", "b7e4a91c3d8f206e5a1b9c4d7e2f803a6b5c1d9e"].join("_");
+    const frameioTok = ["fio", "u", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1mR7a8b2kP5vW8nQ"].join(
+      "-",
+    );
+    const mailchimpKey = ["c3d9f1a7b5e8204c6a9d3f7b1e5a8c2d", "us14"].join("-");
+    const sample = [
+      `JINA=${jinaTok}`,
+      `RUNPOD=${runpodKey}`,
+      `GITEA=${giteaTok}`,
+      `FRAMEIO=${frameioTok}`,
+      `MAILCHIMP=${mailchimpKey}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "jina-api-key",
+      "runpod-api-key",
+      "gitea-access-token",
+      "frameio-developer-token",
+      "mailchimp-api-key",
     ]);
   });
 });

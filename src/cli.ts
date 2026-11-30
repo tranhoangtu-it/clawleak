@@ -174,6 +174,7 @@ function helpText(): string {
     "      --min-score <0..100>  Exit 1 if hygiene score drops below threshold (scan/history/badge)",
     "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
     "      --only-issues         Show only warning/error checks in 'doctor' output",
+    "      --only-check <csv>    Include only specific check IDs in 'doctor' audit & exit code",
     "      --exclude-check <csv> Exclude specific check IDs from 'doctor' audit & exit code",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
     "      --format <fmt>        Output format: text|json|sarif|markdown|junit",
@@ -264,6 +265,7 @@ interface ParsedCli {
   ruleQuery?: string;
   onlyCustom: boolean;
   onlyIssues: boolean;
+  onlyChecks: string[];
   excludeChecks: string[];
   stats: boolean;
   json: boolean;
@@ -292,6 +294,14 @@ interface ParsedCli {
   ignoreRules: string[];
 }
 
+function appendDoctorCheckIds(target: string[], raw: string | undefined): void {
+  for (const id of parseDoctorCheckList(raw)) {
+    if (!target.includes(id)) {
+      target.push(id);
+    }
+  }
+}
+
 function parseArgs(argv: string[]): ParsedCli {
   const parsed: ParsedCli = {
     command: "scan",
@@ -304,6 +314,7 @@ function parseArgs(argv: string[]): ParsedCli {
     staged: false,
     onlyCustom: false,
     onlyIssues: false,
+    onlyChecks: [],
     excludeChecks: [],
     stats: false,
     json: false,
@@ -458,12 +469,11 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.onlyCustom = true;
     } else if (arg === "--only-issues") {
       parsed.onlyIssues = true;
+    } else if (arg === "--only-check") {
+      appendDoctorCheckIds(parsed.onlyChecks, readNextArg(argv, i, arg));
+      i++;
     } else if (arg === "--exclude-check") {
-      for (const id of parseDoctorCheckList(readNextArg(argv, i, arg))) {
-        if (!parsed.excludeChecks.includes(id)) {
-          parsed.excludeChecks.push(id);
-        }
-      }
+      appendDoctorCheckIds(parsed.excludeChecks, readNextArg(argv, i, arg));
       i++;
     } else if (arg === "--stats") {
       parsed.stats = true;
@@ -595,7 +605,7 @@ async function main(): Promise<void> {
   if (cli.command === "doctor") {
     const threshold = cli.failOnRaw ? parseDoctorThreshold(cli.failOnRaw, "--fail-on") : undefined;
     const report = runDoctor({ cwd: cli.cwd, homeDir: cli.homeDir });
-    const scopedReport = filterDoctorChecks(report, false, cli.excludeChecks);
+    const scopedReport = filterDoctorChecks(report, false, cli.excludeChecks, cli.onlyChecks);
     const visibleReport = filterDoctorChecks(scopedReport, cli.onlyIssues);
     if (cli.json) {
       writeOutput(`${JSON.stringify(visibleReport, null, 2)}\n`, cli.output);

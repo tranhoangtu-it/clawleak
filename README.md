@@ -68,15 +68,15 @@ Standard secret scanners focus on git blobs and raw text regexes. They do **not*
 ## Key Features
 
 - **Zero Runtime Dependencies & 100% Offline** — zero network requests, single compact Node bundle, secrets strictly masked (`sk-ant****9a2f`) in every report.
-- **145 Built-In Detectors + Custom Team Rules** — covers AI/LLM providers, Cloud & Databases, VCS & CI/CD, SaaS/Payments, MCP `env` blocks, `Bash(...)` permission rules, `PGPASSWORD=`/`curl -u`, PEM keys & JWTs; extensible via `.clawleak.rules.json` / `--rules` and filterable via `clawleak rules` (plus `--source` / `--exclude-source` across `scan`, `history`, `clean`, and `badge`).
+- **150 Built-In Detectors + Custom Team Rules** — covers AI/LLM providers, Cloud & Databases, VCS & CI/CD, SaaS/Payments, MCP `env` blocks, `Bash(...)` permission rules, `PGPASSWORD=`/`curl -u`, PEM keys & JWTs; extensible via `.clawleak.rules.json` / `--rules` and filterable via `clawleak rules` (plus `--source` / `--exclude-source` across `scan`, `history`, `clean`, and `badge`).
 
 <details>
-<summary>View all 145 built-in detector categories & providers</summary>
+<summary>View all 150 built-in detector categories & providers</summary>
 
-- **AI & LLM Platforms:** Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Cohere, Mistral AI, Deepgram, ElevenLabs, Voyage AI, Cerebras, Helicone, Langfuse, LangSmith, Weights & Biases, Firecrawl, Browserbase, Apify.
+- **AI & LLM Platforms:** Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Cohere, Mistral AI, Deepgram, ElevenLabs, Voyage AI, Cerebras, Helicone, Langfuse, LangSmith, Weights & Biases, Firecrawl, Browserbase, Apify, Jina AI, RunPod.
 - **Cloud, Infrastructure & Databases:** AWS, Azure Storage, Cloudflare, DigitalOcean, Fly.io, Vercel, Netlify, Render, Deno Deploy, PlanetScale, Neon, Supabase, Databricks, Terraform Cloud, Pulumi, Docker Hub, Doppler, Vault, 1Password, Tailscale, Grafana, Sentry, Honeycomb, New Relic, Dynatrace, Axiom, Okta, Alibaba Cloud, Scalingo, Dropbox, Database URIs.
-- **VCS, CI/CD & Package Registries:** GitHub, GitLab, Bitbucket, Atlassian, CircleCI, Buildkite, Harness, Sourcegraph, SonarQube, Codecov, npm, PyPI, RubyGems, crates.io, NuGet, Clojars, Modrinth.
-- **SaaS, Messaging, Shipping & Payments:** Stripe, Razorpay, Paddle, Polar, Flutterwave, Square, Shopify, Duffel, Shippo, EasyPost, Cal.com, Slack, Discord, Telegram, Linear, Notion, Figma, Airtable, ClickUp, Asana, HubSpot, Twilio, SendGrid, Mailgun, Postmark, Resend, Brevo, Algolia, LaunchDarkly, PostHog, Contentful, Typeform, ReadMe, Mapbox, Inngest, Trigger.dev, Prefect, dbt Cloud, Hookdeck, Unkey, Octopus Deploy.
+- **VCS, CI/CD & Package Registries:** GitHub, GitLab, Bitbucket, Atlassian, Gitea, CircleCI, Buildkite, Harness, Sourcegraph, SonarQube, Codecov, npm, PyPI, RubyGems, crates.io, NuGet, Clojars, Modrinth.
+- **SaaS, Messaging, Shipping & Payments:** Stripe, Razorpay, Paddle, Polar, Flutterwave, Square, Shopify, Duffel, Shippo, EasyPost, Cal.com, Frame.io, Mailchimp, Slack, Discord, Telegram, Linear, Notion, Figma, Airtable, ClickUp, Asana, HubSpot, Twilio, SendGrid, Mailgun, Postmark, Resend, Brevo, Algolia, LaunchDarkly, PostHog, Contentful, Typeform, ReadMe, Mapbox, Inngest, Trigger.dev, Prefect, dbt Cloud, Hookdeck, Unkey, Octopus Deploy.
 - **Agent Configs & Generic Credentials:** Claude `Bash(...)` permission rules, MCP `env` blocks, `PGPASSWORD=` / `MYSQL_PWD=` / `sshpass` / `curl -u`, PEM private keys, `age` encryption keys, JWTs.
 - **Filtering CLI:** `clawleak rules --category <cat> --exclude-category agent-config --severity <lvl> --min-severity high --provider Slack --exclude-provider GitLab --sort severity --limit 5 -q <query> --only-custom --stats` (plus `--source` / `--exclude-source` across `scan`, `history`, `clean`, and `badge`).
 
@@ -86,7 +86,7 @@ Standard secret scanners focus on git blobs and raw text regexes. They do **not*
 - **Real-Time Leak Prevention (`clawleak guard`)** — installs a **Claude Code `PreToolUse` hook** (blocks inline credentials and `cat .env` / `Read ~/.aws/credentials` before they enter session history), a **Git `pre-commit` hook**, and `.gitignore` hardening in one command.
 - **Git Diff & Commit History Scanners (`--diff <ref>`, `clawleak history`)** — audit PR diffs (`--diff origin/main`) or historical `git log -p` commits (catching secrets committed and later deleted) with `--max-commits`, `--since`, `--author`, `--grep`, `--path`, `.clawleakignore`, baseline suppression, JSON, SARIF, and `--fail-on`.
 - **Baseline Snapshots (`--write-baseline` / `--baseline`)** — freeze audited fingerprints in `.clawleak-baseline.json` so CI only fails on newly introduced leaks while keeping full visibility via `--no-baseline`.
-- **Environment & Guard Doctor (`clawleak doctor`)** — verifies `.gitignore` coverage, Git `pre-commit` and Claude `PreToolUse` hooks, tracked secret files, and local credential permissions (`chmod 600`), with `--only-issues`, `--exclude-check <csv>`, `--fail-on warning|error`, and `--json`.
+- **Environment & Guard Doctor (`clawleak doctor`)** — verifies `.gitignore` coverage, Git `pre-commit` and Claude `PreToolUse` hooks, tracked secret files, and local credential permissions (`chmod 600`), with `--only-issues`, `--only-check <csv>`, `--exclude-check <csv>`, `--fail-on warning|error`, and `--json`.
 - **CI-Ready Outputs** — `--json`, `--sarif` (SARIF 2.1.0 for GitHub Code Scanning), `--markdown`, `--junit` (JUnit XML), `--badge`, `--fail-on <critical|high|medium|low>`, and `--min-score <0..100>`.
 
 ---
@@ -153,7 +153,7 @@ Claude Code adds an entry in `.claude/settings.json` running `clawleak guard che
 flowchart LR
   A["AI Agent Stores (~/.claude, ~/.codex, ~/.gemini, MCP, Aider)"] --> B["Discovery & Git Hygiene Auditor"]
   C["Workspace & Staged Files"] --> B
-  B --> D["145 Precision Detectors + Entropy & Placeholder Filter"]
+  B --> D["150 Precision Detectors + Entropy & Placeholder Filter"]
   D --> E["Masked Reports (Text / JSON / SARIF 2.1.0 / Markdown / JUnit / Badge)"]
   D --> F["Lossless AST Clean (JSON / JSONL -> JSON.parse verified)"]
   G["Claude PreToolUse & Git pre-commit Hooks"] --> D
@@ -184,7 +184,7 @@ Use directly with [`pre-commit`](https://pre-commit.com/) (`.pre-commit-config.y
 ```yaml
 repos:
   - repo: https://github.com/tranhoangtu-it/clawleak
-    rev: v1.24.1
+    rev: v1.25.0
     hooks:
       - id: clawleak
       - id: clawleak-doctor
