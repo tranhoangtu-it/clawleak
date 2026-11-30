@@ -46,13 +46,20 @@ function parseSeverity(val: string | undefined, flagName: string): Severity {
   return val as Severity;
 }
 
-function parseBoundedIntFlag(val: string | undefined, flagName: string, max = 5000): number {
+function parseBoundedIntFlag(
+  val: string | undefined,
+  flagName: string,
+  max = 5000,
+  min = 1,
+): number {
   if (!val || !/^\d+$/.test(val)) {
-    throw new Error(`Invalid value '${val ?? ""}' for ${flagName}. Expected integer 1..${max}.`);
+    throw new Error(
+      `Invalid value '${val ?? ""}' for ${flagName}. Expected integer ${min}..${max}.`,
+    );
   }
   const n = Number.parseInt(val, 10);
-  if (n < 1 || n > max) {
-    throw new Error(`Invalid value '${val}' for ${flagName}. Expected integer 1..${max}.`);
+  if (n < min || n > max) {
+    throw new Error(`Invalid value '${val}' for ${flagName}. Expected integer ${min}..${max}.`);
   }
   return n;
 }
@@ -157,6 +164,7 @@ function helpText(): string {
     "      --write-baseline <f>  Save current findings snapshot into a baseline JSON file",
     "      --no-baseline         Ignore .clawleak-baseline.json auto-loading during scan",
     "      --min-severity <lvl>  Filter scan, history, badge, or 'rules' >= critical|high|medium|low",
+    "      --min-score <0..100>  Exit 1 if hygiene score drops below threshold (scan/history/badge)",
     "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
     "      --only-issues         Show only warning/error checks in 'doctor' output",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
@@ -269,6 +277,7 @@ interface ParsedCli {
   writeBaselineFile?: string;
   noBaseline: boolean;
   minSeverity?: Severity;
+  minScore?: number;
   failOnRaw?: string;
   ignoreRules: string[];
 }
@@ -360,6 +369,9 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.noBaseline = true;
     } else if (arg === "--min-severity") {
       parsed.minSeverity = parseSeverity(readNextArg(argv, i, arg), arg);
+      i++;
+    } else if (arg === "--min-score") {
+      parsed.minScore = parseBoundedIntFlag(readNextArg(argv, i, arg), arg, 100, 0);
       i++;
     } else if (arg === "--fail-on") {
       parsed.failOnRaw = readNextArg(argv, i, arg);
@@ -516,6 +528,9 @@ function renderAndFinishScanReport(
       process.exitCode = 1;
     }
   }
+  if (cli.minScore !== undefined && report.hygiene.score < cli.minScore) {
+    process.exitCode = 1;
+  }
 }
 
 async function main(): Promise<void> {
@@ -647,6 +662,9 @@ async function main(): Promise<void> {
         `Hygiene Score: ${report.hygiene.score}/100 (Grade ${report.hygiene.grade})\n![clawleak](${badgeUrl})\n`,
         cli.output,
       );
+    }
+    if (cli.minScore !== undefined && report.hygiene.score < cli.minScore) {
+      process.exitCode = 1;
     }
     return;
   }

@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.21.0");
+    expect(ver.stdout.trim()).toBe("1.22.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -44,6 +44,7 @@ describe("clawleak compiled CLI E2E", () => {
     expect(help.stdout).toContain("--junit");
     expect(help.stdout).toContain("--category <cat>");
     expect(help.stdout).toContain("--exclude-category <csv>");
+    expect(help.stdout).toContain("--min-score <0..100>");
     expect(help.stdout).toContain("--provider <name>");
     expect(help.stdout).toContain("--exclude-provider <csv>");
     expect(help.stdout).toContain("--sort <field>");
@@ -54,7 +55,7 @@ describe("clawleak compiled CLI E2E", () => {
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(130);
+    expect(parsed.count).toBe(135);
 
     const critRules = spawnSync(
       "node",
@@ -387,14 +388,14 @@ describe("clawleak compiled CLI E2E", () => {
       bySeverity: Record<string, number>;
       byCategory: Record<string, number>;
     };
-    expect(statsPayload.total).toBe(131);
-    expect(statsPayload.providers).toBeGreaterThanOrEqual(89);
+    expect(statsPayload.total).toBe(136);
+    expect(statsPayload.providers).toBeGreaterThanOrEqual(90);
 
     const statsText = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats"], {
       encoding: "utf-8",
     });
     expect(statsText.status).toBe(0);
-    expect(statsText.stdout).toContain("Rule coverage: 131 rule(s) across");
+    expect(statsText.stdout).toContain("Rule coverage: 136 rule(s) across");
 
     const sortedRules = spawnSync(
       "node",
@@ -493,5 +494,42 @@ describe("clawleak compiled CLI E2E", () => {
     expect(badgeMinSev.status).toBe(0);
     const badgePayload = JSON.parse(badgeMinSev.stdout) as { message: string };
     expect(badgePayload.message).toBe("100/100 (A+)");
+
+    const scanScoreFail = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", badgeBox.cwd, "--home", badgeBox.homeDir, "--min-score", "95"],
+      { encoding: "utf-8" },
+    );
+    expect(scanScoreFail.status).toBe(1);
+
+    const badgeScoreFail = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "badge",
+        "--cwd",
+        badgeBox.cwd,
+        "--home",
+        badgeBox.homeDir,
+        "--min-score",
+        "95",
+        "--json",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(badgeScoreFail.status).toBe(1);
+
+    const scanScorePass = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", badgeBox.cwd, "--home", badgeBox.homeDir, "--min-score", "90"],
+      { encoding: "utf-8" },
+    );
+    expect(scanScorePass.status).toBe(0);
+
+    const badMinScore = spawnSync("node", [CLI_PATH, "scan", "--min-score", "101"], {
+      encoding: "utf-8",
+    });
+    expect(badMinScore.status).toBe(2);
+    expect(badMinScore.stderr).toContain("Expected integer 0..100");
   });
 });

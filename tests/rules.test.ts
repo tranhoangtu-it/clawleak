@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 130 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(130);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(130);
+  it("exports 135 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(135);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(135);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(130);
-    expect(summary.providers).toBeGreaterThanOrEqual(89);
+    expect(summary.total).toBe(135);
+    expect(summary.providers).toBeGreaterThanOrEqual(90);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(130);
+    ).toBe(135);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(130);
+    ).toBe(135);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -781,5 +781,31 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       false,
     );
     expect(filtered.length).toBeLessThan(BUILTIN_RULES.length);
+  });
+
+  it("detects v1.22.0 Sentry Org, Doppler Personal, Vault Batch, Shopify Private App, and Duffel tokens without collisions", () => {
+    const sentryOrg = [
+      "sntrys",
+      "eyJpYXQiOjE3MDAwMDAwMDAsInJlZ2lvbiI6Imh0dHBzOi8vc2VudHJ5LmlvIn0_9xK2mP4qR7",
+    ].join("_");
+    const dopplerPers = ["dp", "pt", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1mR7a8"].join(".");
+    const vaultBatch = ["hvb", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ"].join(".");
+    const shopPrivate = ["shppa", "9a4f1c8e2b7d036a5c1f4e8b2d9a7c3e"].join("_");
+    const duffelTok = ["duffel", "live", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1mR"].join("_");
+    const sample = [
+      `SENTRY_ORG=${sentryOrg}`,
+      `DOPPLER_P=${dopplerPers}`,
+      `VAULT_B=${vaultBatch}`,
+      `SHOP_P=${shopPrivate}`,
+      `DUFFEL=${duffelTok}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "sentry-org-token",
+      "doppler-personal-token",
+      "vault-batch-token",
+      "shopify-private-app-token",
+      "duffel-api-token",
+    ]);
   });
 });
