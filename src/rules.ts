@@ -64,6 +64,7 @@ export interface RuleFilterOptions {
   query?: string;
   severity?: Severity;
   provider?: string;
+  excludeProvider?: string;
   sort?: RuleSortField;
   limit?: number;
 }
@@ -71,6 +72,10 @@ export interface RuleFilterOptions {
 export function filterRules(rules: SecretRule[], options: RuleFilterOptions = {}): SecretRule[] {
   const query = options.query?.trim().toLowerCase();
   const provider = options.provider?.trim().toLowerCase();
+  const excludedProviders = (options.excludeProvider ?? "")
+    .split(",")
+    .map((p) => p.trim().toLowerCase())
+    .filter(Boolean);
   const filtered = rules.filter((r) => {
     if (options.category && r.category !== options.category) {
       return false;
@@ -80,6 +85,12 @@ export function filterRules(rules: SecretRule[], options: RuleFilterOptions = {}
     }
     if (provider && !r.provider.toLowerCase().includes(provider)) {
       return false;
+    }
+    if (excludedProviders.length > 0) {
+      const ruleProvider = r.provider.toLowerCase();
+      if (excludedProviders.some((excluded) => ruleProvider.includes(excluded))) {
+        return false;
+      }
     }
     if (query) {
       const hay =
@@ -1376,5 +1387,60 @@ export const BUILTIN_RULES: SecretRule[] = [
     pattern: /\boy2[a-z0-9]{43}\b/g,
     minEntropy: 3.3,
     redactionTag: "NUGET_API_KEY",
+  },
+  {
+    id: "codecov-upload-token",
+    name: "Codecov Upload Token",
+    provider: "Codecov",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Codecov coverage upload token (ccu1_*).",
+    pattern: /\bccu1_[A-Za-z0-9_-]{36,64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "CODECOV_UPLOAD_TOKEN",
+  },
+  {
+    id: "paddle-api-key",
+    name: "Paddle Billing API Key",
+    provider: "Paddle",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "Paddle Billing live or sandbox secret API key (pdl_*_apikey_*).",
+    pattern: /\bpdl_(?:live|sdbx)_apikey_[A-Za-z0-9_-]{32,64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "PADDLE_API_KEY",
+  },
+  {
+    id: "brevo-api-key",
+    name: "Brevo (Sendinblue) API Key",
+    provider: "Brevo",
+    severity: "high",
+    category: "infra-auth",
+    description: "Brevo transactional email REST API key (xkeysib-*).",
+    pattern: /\bxkeysib-[a-fA-F0-9]{64}-[A-Za-z0-9]{16}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "BREVO_API_KEY",
+  },
+  {
+    id: "buildkite-api-token",
+    name: "Buildkite User API Token",
+    provider: "Buildkite",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Buildkite REST/GraphQL user access token (bkua_*).",
+    pattern: /\bbkua_[A-Za-z0-9]{40}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "BUILDKITE_API_TOKEN",
+  },
+  {
+    id: "octopus-deploy-api-key",
+    name: "Octopus Deploy API Key",
+    provider: "Octopus Deploy",
+    severity: "critical",
+    category: "infra-auth",
+    description: "Octopus Deploy server API key (API-*).",
+    pattern: /\bAPI-[A-Z0-9]{26,32}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "OCTOPUS_DEPLOY_API_KEY",
   },
 ];

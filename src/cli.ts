@@ -132,6 +132,7 @@ function helpText(): string {
     "      --category <cat>      Filter 'rules' by category (ai-llm|cloud-vcs|infra-auth|agent-config)",
     "      --severity <lvl>      Filter 'rules' by severity (critical|high|medium|low)",
     "      --provider <name>     Filter 'rules' by provider name substring (e.g. Slack)",
+    "      --exclude-provider <csv> Exclude 'rules' matching provider name(s)",
     "      --sort <field>        Sort 'rules' by id|provider|severity|category",
     "      --limit <n>           Limit maximum number of 'rules' returned (1..5000)",
     "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
@@ -225,6 +226,7 @@ interface ParsedCli {
   ruleCategory?: RuleCategory;
   ruleSeverity?: Severity;
   ruleProvider?: string;
+  excludeProvider?: string;
   ruleSort?: RuleSortField;
   ruleLimit?: number;
   ruleQuery?: string;
@@ -392,6 +394,9 @@ function parseArgs(argv: string[]): ParsedCli {
     } else if (arg === "--provider") {
       parsed.ruleProvider = readNextArg(argv, i, arg);
       i++;
+    } else if (arg === "--exclude-provider") {
+      parsed.excludeProvider = readNextArg(argv, i, arg);
+      i++;
     } else if (arg === "--sort") {
       parsed.ruleSort = parseRuleSort(readNextArg(argv, i, arg), arg);
       i++;
@@ -552,6 +557,7 @@ async function main(): Promise<void> {
       category: cli.ruleCategory,
       severity: cli.ruleSeverity,
       provider: cli.ruleProvider,
+      excludeProvider: cli.excludeProvider,
       sort: cli.ruleSort,
       limit: cli.ruleLimit,
       query: cli.ruleQuery,

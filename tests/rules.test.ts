@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 115 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(115);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(115);
+  it("exports 120 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(120);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(120);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -461,20 +461,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(115);
-    expect(summary.providers).toBeGreaterThanOrEqual(83);
+    expect(summary.total).toBe(120);
+    expect(summary.providers).toBeGreaterThanOrEqual(86);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(115);
+    ).toBe(120);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(115);
+    ).toBe(120);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -677,5 +677,36 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "crates-io-token",
       "nuget-api-key",
     ]);
+  });
+
+  it("detects v1.19.0 Codecov, Paddle, Brevo, Buildkite User, and Octopus Deploy tokens and excludes providers cleanly", () => {
+    const codecovTok = ["ccu1", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1"].join("_");
+    const paddleTok = ["pdl", "live", "apikey", "8aB3cD5eF7gH9jK1mN3pQ5rS7tU9vW1xY3z"].join("_");
+    const brevoTok = [
+      "xkeysib",
+      "9a4f1c8e2b7d036a5c1f4e8b2d9a7c3e6f0b4d8a1c5e9f2b3d7a4c8e1f0b5d9a",
+      "9xK2mP4qR7vL1nW5",
+    ].join("-");
+    const bkUserTok = ["bkua", "8aB3cD5eF7gH9jK1mN3pQ5rS7tU9vW1xY3zAb5Cd"].join("_");
+    const octopusTok = ["API", "9XK2MP4QR7VL1NW5TY3BZ6CF0H8G2"].join("-");
+    const sample = [
+      `CODECOV=${codecovTok}`,
+      `PADDLE=${paddleTok}`,
+      `BREVO=${brevoTok}`,
+      `BK_USER=${bkUserTok}`,
+      `OCTOPUS=${octopusTok}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "codecov-upload-token",
+      "paddle-api-key",
+      "brevo-api-key",
+      "buildkite-api-token",
+      "octopus-deploy-api-key",
+    ]);
+
+    const filtered = filterRules(BUILTIN_RULES, { excludeProvider: "GitLab, Slack" });
+    expect(filtered.some((r) => r.provider === "GitLab" || r.provider === "Slack")).toBe(false);
+    expect(filtered.length).toBeLessThan(BUILTIN_RULES.length);
   });
 });
