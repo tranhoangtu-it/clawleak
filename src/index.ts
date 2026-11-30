@@ -32,6 +32,7 @@ export {
 export {
   BUILTIN_RULES,
   filterRules,
+  type RuleFilterOptions,
   type RulesSummary,
   summarizeRules,
   VALID_RULE_CATEGORIES,

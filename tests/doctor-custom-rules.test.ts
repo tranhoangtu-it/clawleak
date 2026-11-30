@@ -218,7 +218,7 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
       { encoding: "utf-8" },
     );
     expect(rulesRes.status).toBe(0);
-    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(91);
+    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(96);
 
     const sarifRes = spawnSync(
       "node",

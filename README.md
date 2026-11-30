@@ -48,7 +48,7 @@ Standard secret scanners focus on git blobs and raw text regexes. They do **not*
 ## Key Features
 
 - **Zero Runtime Dependencies & 100% Offline** — zero network requests, single compact Node bundle, secrets strictly masked (`sk-ant****9a2f`) in every report.
-- **90 Built-In Detectors + Custom Team Rules** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Cohere, Mistral AI, Deepgram, ElevenLabs, Voyage AI, Cerebras, Sourcegraph, Helicone, Langfuse, Firecrawl, Browserbase, Apify, Polar, Inngest, Trigger.dev, Axiom, Unkey, LangSmith, Weights & Biases, HubSpot, Airtable, ClickUp, Asana, Twilio, Mailgun, LaunchDarkly, Square, SonarQube, Mapbox, age encryption keys, PlanetScale, Neon, Fly.io, DigitalOcean, Azure Storage, Vercel, Resend, Databricks, Sentry, Shopify, Pulumi, Grafana, Algolia, Postmark, CircleCI, Figma, Notion, Buildkite, Tailscale, Honeycomb, Okta, New Relic, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks, extensible via `clawleak init --with-rules` / `.clawleak.rules.json` / `--rules <file>`, and filterable via `clawleak rules --category <cat> --severity <lvl> -q <query> --stats`.
+- **95 Built-In Detectors + Custom Team Rules** — covers Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Cohere, Mistral AI, Deepgram, ElevenLabs, Voyage AI, Cerebras, Sourcegraph, Helicone, Langfuse, Firecrawl, Browserbase, Apify, Polar, Inngest, Trigger.dev, Axiom, Unkey, Render, ReadMe, Typeform, LangSmith, Weights & Biases, HubSpot, Airtable, ClickUp, Asana, Twilio, Mailgun, LaunchDarkly, Square, SonarQube, Mapbox, age encryption keys, PlanetScale, Neon, Fly.io, DigitalOcean, Azure Storage, Vercel, Resend, Databricks, Sentry, Shopify, Pulumi, Grafana, Algolia, Postmark, CircleCI, Figma, Notion, Buildkite, Tailscale, Honeycomb, Okta, New Relic, AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Supabase, Linear, SendGrid, Telegram, Discord, Doppler, Vault, Cloudflare, Database URIs, PEM keys, JWTs, `Bash(...)` permission rules, `PGPASSWORD=`/`MYSQL_PWD=`/`sshpass`/`curl -u`, and MCP `env` blocks, extensible via `clawleak init --with-rules` / `.clawleak.rules.json` / `--rules <file>`, and filterable via `clawleak rules --category <cat> --severity <lvl> --provider Slack --limit 5 -q <query> --stats`.
 - **Git Diff & Commit History Scanners (`--diff <ref>`, `clawleak history`)** — audit PR diffs (`--diff origin/main`) or historical `git log -p` commits (catching secrets committed and later deleted) with `--max-commits`, `--since`, `--author`, `--grep`, `--path`, `.clawleakignore`, baseline suppression, JSON, SARIF, and `--fail-on`.
 - **Baseline Snapshots (`--write-baseline` / `--baseline`)** — freeze audited fingerprints in `.clawleak-baseline.json` so CI only fails on newly introduced leaks while keeping full audit visibility via `--no-baseline`.
 - **Lossless JSON & JSONL Redaction (`clawleak clean`)** — dry-run by default; `--write` scrubs leaked substrings into `[REDACTED:<PROVIDER>]` at AST level and validates every modified JSON object and JSONL line via `JSON.parse` before atomic replacement with `.clawleak.bak` backups.
@@ -118,7 +118,7 @@ Claude Code adds an entry in `.claude/settings.json` running `clawleak guard che
 flowchart LR
   A["AI Agent Stores (~/.claude, ~/.codex, ~/.gemini, MCP, Aider)"] --> B["Discovery & Git Hygiene Auditor"]
   C["Workspace & Staged Files"] --> B
-  B --> D["90 Precision Detectors + Entropy & Placeholder Filter"]
+  B --> D["95 Precision Detectors + Entropy & Placeholder Filter"]
   D --> E["Masked Reports (Text / JSON / SARIF 2.1.0 / Markdown / JUnit / Badge)"]
   D --> F["Lossless AST Clean (JSON / JSONL -> JSON.parse verified)"]
   G["Claude PreToolUse & Git pre-commit Hooks"] --> D
@@ -162,7 +162,7 @@ Use directly with [`pre-commit`](https://pre-commit.com/) (`.pre-commit-config.y
 ```yaml
 repos:
   - repo: https://github.com/tranhoangtu-it/clawleak
-    rev: v1.13.0
+    rev: v1.14.0
     hooks:
       - id: clawleak
       - id: clawleak-doctor

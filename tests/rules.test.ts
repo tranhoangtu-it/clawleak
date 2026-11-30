@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 90 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(90);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(90);
+  it("exports 95 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(95);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(95);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -340,7 +340,7 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     expect(aiRules.every((r) => r.category === "ai-llm")).toBe(true);
 
     const doMatch = filterRules(BUILTIN_RULES, { category: "cloud-vcs", query: "digitalocean" });
-    expect(doMatch.map((r) => r.id)).toEqual(["digitalocean-pat"]);
+    expect(doMatch.map((r) => r.id)).toEqual(["digitalocean-pat", "digitalocean-oauth-token"]);
   });
 
   it("matches env-paired Cohere, Mistral AI, and Deepgram keys cleanly", () => {
@@ -461,23 +461,73 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(90);
-    expect(summary.providers).toBeGreaterThanOrEqual(65);
+    expect(summary.total).toBe(95);
+    expect(summary.providers).toBeGreaterThanOrEqual(68);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(90);
+    ).toBe(95);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(90);
+    ).toBe(95);
   });
 
-  it("rejects malformed or low-entropy lookalikes for new v1.11 and v1.12 detectors", () => {
+  it("filters rules by provider and limit cleanly", () => {
+    const slackRules = filterRules(BUILTIN_RULES, { provider: "slack" });
+    expect(slackRules.map((r) => r.id)).toEqual([
+      "slack-token",
+      "slack-webhook",
+      "slack-app-level-token",
+    ]);
+    const capped = filterRules(BUILTIN_RULES, { provider: "Slack", limit: 2 });
+    expect(capped).toHaveLength(2);
+  });
+
+  it("detects v1.14.0 Render, DigitalOcean OAuth, Slack App, ReadMe, and Typeform tokens", () => {
+    const renderKey = ["rnd", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8"].join("_");
+    const doOauth = [
+      "doo",
+      "v1",
+      "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    ].join("_");
+    const slackApp = [
+      "xapp",
+      "1",
+      "A0123BCDEF9",
+      "1234567890123",
+      "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8",
+    ].join("-");
+    const readmeKey = ["rdme", "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8"].join(
+      "_",
+    );
+    const typeformPat = [
+      "tfp",
+      "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789aBcDeFgH",
+      "9xK2mP4qR7vL1n",
+    ].join("_");
+    const sample = [
+      `RENDER=${renderKey}`,
+      `DO_OAUTH=${doOauth}`,
+      `SLACK_APP=${slackApp}`,
+      `README=${readmeKey}`,
+      `TYPEFORM=${typeformPat}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "render-api-key",
+      "digitalocean-oauth-token",
+      "slack-app-level-token",
+      "readme-api-key",
+      "typeform-pat",
+    ]);
+  });
+
+  it("rejects malformed or low-entropy lookalikes for new v1.11, v1.12, and v1.14 detectors", () => {
     const sample = [
       "HELICONE=sk-helicone-aaaaaaa-aaaaaaa-aaaaaaa-aaaaaaa",
       "FIRECRAWL=fc-nothexstring0123456789abcdefghij",
@@ -487,6 +537,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "INNGEST=signkey-prod-nothexvalue",
       "TRIGGER=tr_prod_short",
       "UNKEY=unkey_short",
+      `RENDER=${["rnd", "short"].join("_")}`,
+      `DO_OAUTH=${["doo", "v1", "nothex1234"].join("_")}`,
+      `SLACK_APP=${["xapp", "1", "A1", "2", "short"].join("-")}`,
+      `README=${["rdme", "shorttoken"].join("_")}`,
+      `TYPEFORM=${["tfp", "short", "bad"].join("_")}`,
     ].join("\n");
     expect(scanText(sample, { file: ".env", source: "dotenv" })).toHaveLength(0);
   });

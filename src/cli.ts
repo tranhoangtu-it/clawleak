@@ -39,13 +39,13 @@ function parseSeverity(val: string | undefined, flagName: string): Severity {
   return val as Severity;
 }
 
-function parseMaxCommits(val: string | undefined, flagName: string): number {
+function parseBoundedIntFlag(val: string | undefined, flagName: string, max = 5000): number {
   if (!val || !/^\d+$/.test(val)) {
-    throw new Error(`Invalid value '${val ?? ""}' for ${flagName}. Expected integer 1..5000.`);
+    throw new Error(`Invalid value '${val ?? ""}' for ${flagName}. Expected integer 1..${max}.`);
   }
   const n = Number.parseInt(val, 10);
-  if (n < 1 || n > 5000) {
-    throw new Error(`Invalid value '${val}' for ${flagName}. Expected integer 1..5000.`);
+  if (n < 1 || n > max) {
+    throw new Error(`Invalid value '${val}' for ${flagName}. Expected integer 1..${max}.`);
   }
   return n;
 }
@@ -115,6 +115,8 @@ function helpText(): string {
     "      --path <subpath>      Scope 'history' diff scanning to a specific file or subpath",
     "      --category <cat>      Filter 'rules' by category (ai-llm|cloud-vcs|infra-auth|agent-config)",
     "      --severity <lvl>      Filter 'rules' by severity (critical|high|medium|low)",
+    "      --provider <name>     Filter 'rules' by provider name substring (e.g. Slack)",
+    "      --limit <n>           Limit maximum number of 'rules' returned (1..5000)",
     "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
     "      --stats               Summarize 'rules' totals by severity and category",
     "      --rules <file>        Load custom regex rules JSON (default: .clawleak.rules.json)",
@@ -202,6 +204,8 @@ interface ParsedCli {
   maxCommits?: number;
   ruleCategory?: RuleCategory;
   ruleSeverity?: Severity;
+  ruleProvider?: string;
+  ruleLimit?: number;
   ruleQuery?: string;
   stats: boolean;
   json: boolean;
@@ -338,7 +342,7 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.diffRef = readNextArg(argv, i, arg);
       i++;
     } else if (arg === "--max-commits") {
-      parsed.maxCommits = parseMaxCommits(readNextArg(argv, i, arg), arg);
+      parsed.maxCommits = parseBoundedIntFlag(readNextArg(argv, i, arg), arg);
       i++;
     } else if (arg === "--since") {
       parsed.since = readNextArg(argv, i, arg);
@@ -357,6 +361,12 @@ function parseArgs(argv: string[]): ParsedCli {
       i++;
     } else if (arg === "--severity") {
       parsed.ruleSeverity = parseSeverity(readNextArg(argv, i, arg), arg);
+      i++;
+    } else if (arg === "--provider") {
+      parsed.ruleProvider = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "--limit") {
+      parsed.ruleLimit = parseBoundedIntFlag(readNextArg(argv, i, arg), arg);
       i++;
     } else if (arg === "-q" || arg === "--search") {
       parsed.ruleQuery = readNextArg(argv, i, arg);
@@ -503,6 +513,8 @@ async function main(): Promise<void> {
     const allRules = filterRules([...BUILTIN_RULES, ...customRules], {
       category: cli.ruleCategory,
       severity: cli.ruleSeverity,
+      provider: cli.ruleProvider,
+      limit: cli.ruleLimit,
       query: cli.ruleQuery,
     });
     if (cli.stats) {

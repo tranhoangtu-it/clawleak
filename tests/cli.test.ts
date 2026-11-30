@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.13.0");
+    expect(ver.stdout.trim()).toBe("1.14.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -42,11 +42,13 @@ describe("clawleak compiled CLI E2E", () => {
     expect(help.stdout).toContain("--diff <ref>");
     expect(help.stdout).toContain("--format <fmt>");
     expect(help.stdout).toContain("--junit");
+    expect(help.stdout).toContain("--provider <name>");
+    expect(help.stdout).toContain("--limit <n>");
 
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(90);
+    expect(parsed.count).toBe(95);
 
     const critRules = spawnSync(
       "node",
@@ -71,8 +73,30 @@ describe("clawleak compiled CLI E2E", () => {
       count: number;
       rules: Array<{ id: string }>;
     };
-    expect(parsedFiltered.count).toBe(1);
-    expect(parsedFiltered.rules[0]?.id).toBe("digitalocean-pat");
+    expect(parsedFiltered.count).toBe(2);
+    expect(parsedFiltered.rules.map((r) => r.id)).toEqual([
+      "digitalocean-pat",
+      "digitalocean-oauth-token",
+    ]);
+
+    const slackCapped = spawnSync(
+      "node",
+      [CLI_PATH, "rules", "--provider", "Slack", "--limit", "1", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(slackCapped.status).toBe(0);
+    const parsedSlack = JSON.parse(slackCapped.stdout) as {
+      count: number;
+      rules: Array<{ id: string }>;
+    };
+    expect(parsedSlack.count).toBe(1);
+    expect(parsedSlack.rules[0]?.id).toBe("slack-token");
+
+    const badLimit = spawnSync("node", [CLI_PATH, "rules", "--limit", "0"], {
+      encoding: "utf-8",
+    });
+    expect(badLimit.status).toBe(2);
+    expect(badLimit.stderr).toContain("Expected integer 1..5000");
   });
 
   it("scans sandbox, exits 1 on --fail-on high, writes SARIF & Markdown, and scrubs cleanly", () => {
@@ -340,13 +364,13 @@ describe("clawleak compiled CLI E2E", () => {
       bySeverity: Record<string, number>;
       byCategory: Record<string, number>;
     };
-    expect(statsPayload.total).toBe(91);
-    expect(statsPayload.providers).toBeGreaterThanOrEqual(65);
+    expect(statsPayload.total).toBe(96);
+    expect(statsPayload.providers).toBeGreaterThanOrEqual(68);
 
     const statsText = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats"], {
       encoding: "utf-8",
     });
     expect(statsText.status).toBe(0);
-    expect(statsText.stdout).toContain("Rule coverage: 91 rule(s) across");
+    expect(statsText.stdout).toContain("Rule coverage: 96 rule(s) across");
   });
 });

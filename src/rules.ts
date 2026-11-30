@@ -44,16 +44,25 @@ export function summarizeRules(rules: SecretRule[]): RulesSummary {
   };
 }
 
-export function filterRules(
-  rules: SecretRule[],
-  options: { category?: RuleCategory; query?: string; severity?: Severity } = {},
-): SecretRule[] {
+export interface RuleFilterOptions {
+  category?: RuleCategory;
+  query?: string;
+  severity?: Severity;
+  provider?: string;
+  limit?: number;
+}
+
+export function filterRules(rules: SecretRule[], options: RuleFilterOptions = {}): SecretRule[] {
   const query = options.query?.trim().toLowerCase();
-  return rules.filter((r) => {
+  const provider = options.provider?.trim().toLowerCase();
+  const filtered = rules.filter((r) => {
     if (options.category && r.category !== options.category) {
       return false;
     }
     if (options.severity && r.severity !== options.severity) {
+      return false;
+    }
+    if (provider && !r.provider.toLowerCase().includes(provider)) {
       return false;
     }
     if (query) {
@@ -65,6 +74,7 @@ export function filterRules(
     }
     return true;
   });
+  return options.limit !== undefined ? filtered.slice(0, options.limit) : filtered;
 }
 
 const MCP_OR_ENV_SOURCES = new Set<AgentSource>([
@@ -1063,5 +1073,60 @@ export const BUILTIN_RULES: SecretRule[] = [
     pattern: /\bunkey_[A-Za-z0-9]{20,48}\b/g,
     minEntropy: 3.3,
     redactionTag: "UNKEY_ROOT_KEY",
+  },
+  {
+    id: "render-api-key",
+    name: "Render API Key",
+    provider: "Render",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Render cloud platform API key (rnd_*).",
+    pattern: /\brnd_[A-Za-z0-9]{24,48}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "RENDER_API_KEY",
+  },
+  {
+    id: "digitalocean-oauth-token",
+    name: "DigitalOcean OAuth Token",
+    provider: "DigitalOcean",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "DigitalOcean OAuth access token (doo_v1_*).",
+    pattern: /\bdoo_v1_[a-f0-9]{64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "DIGITALOCEAN_OAUTH_TOKEN",
+  },
+  {
+    id: "slack-app-level-token",
+    name: "Slack App-Level Token",
+    provider: "Slack",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Slack Socket Mode / app-level token (xapp-*).",
+    pattern: /\bxapp-\d-[A-Za-z0-9]+-\d+-[a-z0-9]{32,}\b/g,
+    minEntropy: 3.2,
+    redactionTag: "SLACK_APP_TOKEN",
+  },
+  {
+    id: "readme-api-key",
+    name: "ReadMe API Key",
+    provider: "ReadMe",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "ReadMe documentation platform API key (rdme_*).",
+    pattern: /\brdme_[a-z0-9]{50,80}\b/g,
+    minEntropy: 3.2,
+    redactionTag: "README_API_KEY",
+  },
+  {
+    id: "typeform-pat",
+    name: "Typeform Personal Access Token",
+    provider: "Typeform",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Typeform personal access token (tfp_*_*).",
+    pattern: /\btfp_[A-Za-z0-9]{44}_[A-Za-z0-9]{14}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "TYPEFORM_PAT",
   },
 ];
