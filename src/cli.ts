@@ -111,6 +111,8 @@ function helpText(): string {
     "      --max-commits <n>     Max commits to scan in 'history' mode (default: 50, 1..5000)",
     "      --since <when>        Filter 'history' commits newer than date/duration (e.g. '7 days ago')",
     "      --author <pattern>    Filter 'history' commits by author name or email pattern",
+    "      --grep <pattern>      Filter 'history' commits by commit message pattern",
+    "      --path <subpath>      Scope 'history' diff scanning to a specific file or subpath",
     "      --category <cat>      Filter 'rules' by category (ai-llm|cloud-vcs|infra-auth|agent-config)",
     "      --severity <lvl>      Filter 'rules' by severity (critical|high|medium|low)",
     "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
@@ -195,6 +197,8 @@ interface ParsedCli {
   diffRef?: string;
   since?: string;
   author?: string;
+  grep?: string;
+  pathSpec?: string;
   maxCommits?: number;
   ruleCategory?: RuleCategory;
   ruleSeverity?: Severity;
@@ -341,6 +345,12 @@ function parseArgs(argv: string[]): ParsedCli {
       i++;
     } else if (arg === "--author") {
       parsed.author = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "--grep") {
+      parsed.grep = readNextArg(argv, i, arg);
+      i++;
+    } else if (arg === "--path") {
+      parsed.pathSpec = readNextArg(argv, i, arg);
       i++;
     } else if (arg === "--category") {
       parsed.ruleCategory = parseRuleCategory(readNextArg(argv, i, arg), arg);
@@ -662,6 +672,8 @@ async function main(): Promise<void> {
       range: cli.positionals[0],
       since: cli.since,
       author: cli.author,
+      grep: cli.grep,
+      pathSpec: cli.pathSpec,
       maxCommits: cli.maxCommits,
       sources: cli.sources.length > 0 ? cli.sources : undefined,
       ignoreRules: cli.ignoreRules,

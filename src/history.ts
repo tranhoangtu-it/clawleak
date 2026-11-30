@@ -78,6 +78,11 @@ export function scanGitHistory(options: HistoryScanOptions = {}): ScanReport {
   }
   const since = normalizeGitLogFilter(options.since, "--since");
   const author = normalizeGitLogFilter(options.author, "--author");
+  const grep = normalizeGitLogFilter(options.grep, "--grep");
+  const pathSpec = normalizeGitLogFilter(options.pathSpec, "--path");
+  if (pathSpec?.startsWith("-")) {
+    throw new Error(`Invalid --path filter '${pathSpec}': must not start with '-'.`);
+  }
 
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const ignore = loadIgnoreConfig(cwd, options.ignoreRules);
@@ -94,7 +99,9 @@ export function scanGitHistory(options: HistoryScanOptions = {}): ScanReport {
     String(maxCommits),
     ...(since ? [`--since=${since}`] : []),
     ...(author ? [`--author=${author}`] : []),
+    ...(grep ? [`--grep=${grep}`] : []),
     ...(options.range ? [options.range] : []),
+    ...(pathSpec ? ["--", pathSpec] : []),
   ];
   const logOutput = normalizeGitLogOutput(cwd, args);
 

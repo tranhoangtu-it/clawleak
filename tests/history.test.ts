@@ -123,4 +123,40 @@ describe("v1.3.0 git commit history scanner", () => {
     const parsed = JSON.parse(cliFiltered.stdout) as { findings: Array<{ id: string }> };
     expect(parsed.findings.map((f) => f.id)).toEqual(["cerebras-api-key"]);
   });
+
+  it("filters commit history by --grep and --path and blocks flag-shaped --path", () => {
+    const repo = makeTempRepo();
+    const polarKey = ["polar", "pat", "MockPolarToken0123456789AbCdEfGhIj12"].join("_");
+    const unkey = ["unkey", "MockUnkeyRoot0123456789AbCdEf"].join("_");
+
+    fs.mkdirSync(path.join(repo, "apps"), { recursive: true });
+    fs.writeFileSync(path.join(repo, ".env"), `POLAR_TOKEN=${polarKey}\n`);
+    gitCommit(repo, "chore: root billing token");
+
+    fs.writeFileSync(path.join(repo, "apps", ".env"), `UNKEY_ROOT=${unkey}\n`);
+    gitCommit(repo, "feat: add unkey gateway secret");
+
+    const byPath = scanGitHistory({
+      cwd: repo,
+      pathSpec: "apps/.env",
+      noBaseline: true,
+    });
+    expect(byPath.findings.map((f) => f.id)).toEqual(["unkey-root-key"]);
+
+    const cliByGrep = spawnSync(
+      "node",
+      [CLI_PATH, "history", "--cwd", repo, "--grep", "billing", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(cliByGrep.status).toBe(0);
+    const parsedGrep = JSON.parse(cliByGrep.stdout) as { findings: Array<{ id: string }> };
+    expect(parsedGrep.findings.map((f) => f.id)).toEqual(["polar-access-token"]);
+
+    expect(() =>
+      scanGitHistory({
+        cwd: repo,
+        pathSpec: "--exec=evil",
+      }),
+    ).toThrow(/Invalid --path filter/);
+  });
 });

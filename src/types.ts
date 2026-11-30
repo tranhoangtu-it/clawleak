@@ -102,6 +102,8 @@ export interface HistoryScanOptions {
   range?: string;
   since?: string;
   author?: string;
+  grep?: string;
+  pathSpec?: string;
   maxCommits?: number;
   sources?: AgentSource[];
   ignoreRules?: string[];
