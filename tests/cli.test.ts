@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.27.1");
+    expect(ver.stdout.trim()).toBe("1.27.2");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);

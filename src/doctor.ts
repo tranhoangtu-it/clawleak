@@ -113,6 +113,7 @@ function checkCredentialPermissions(
   const candidateRel = [
     path.join(".codex", "auth.json"),
     path.join(".gemini", "oauth_creds.json"),
+    path.join(".claude", ".credentials.json"),
     ".claude.json",
   ];
   const exposed: string[] = [];

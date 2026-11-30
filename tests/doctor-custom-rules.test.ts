@@ -365,4 +365,20 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
     expect(applied.dryRun).toBe(false);
     expect(fs.readFileSync(clineMcp, "utf-8")).toContain("[REDACTED:ACME_DRY]");
   });
+
+  it("warns in runDoctor when ~/.claude/.credentials.json has broad permissions", () => {
+    const { cwd, homeDir } = makeSandbox();
+    const credsPath = path.join(homeDir, ".claude", ".credentials.json");
+    fs.mkdirSync(path.dirname(credsPath), { recursive: true });
+    fs.writeFileSync(credsPath, JSON.stringify({ claudeAiOauth: { accessToken: "demo" } }));
+
+    const report = runDoctor({
+      cwd,
+      homeDir,
+      statModeProvider: (absPath) => (absPath === credsPath ? 0o100644 : undefined),
+    });
+    const permCheck = report.checks.find((c) => c.id === "credential-permissions");
+    expect(permCheck?.status).toBe("warning");
+    expect(permCheck?.detail).toContain(".claude/.credentials.json");
+  });
 });
