@@ -1,11 +1,11 @@
 {
   "name": "clawleak",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "description": "Find, redact, and block plaintext secrets leaked into Claude Code, Cursor, Codex, Gemini CLI, Aider & MCP local files.",
   "type": "module",
   "license": "MIT",
   "author": "Tran Hoang Tu <tranhoangtu.it@gmail.com>",
-  "homepage": "https://github.com/tranhoangtu-it/clawleak#readme",
+  "homepage": "https://tranhoangtu-it.github.io/clawleak/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tranhoangtu-it/clawleak.git"
@@ -46,6 +46,8 @@
   "files": ["dist", "README.md", "LICENSE"],
   "scripts": {
     "build": "tsup",
+    "build:web": "tsup src/browser.ts --no-config --format esm --platform browser --target es2022 --minify --out-dir website/dist",
+    "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

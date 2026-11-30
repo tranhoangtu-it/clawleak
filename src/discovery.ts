@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { classifySourcePath } from "./core.js";
 import type { AgentSource, GitExposureIssue, ScanOptions, ScanTarget } from "./types.js";
 
 export const VALID_AGENT_SOURCES: ReadonlySet<AgentSource> = new Set<AgentSource>([
@@ -157,56 +158,7 @@ function toRelPath(absPath: string, cwd: string): string {
  * Infer AI agent or file source classification from a filesystem path.
  */
 export function classifyPathSource(absPath: string): AgentSource {
-  const norm = absPath.split(path.sep).join("/").toLowerCase();
-  const base = path.basename(norm);
-
-  if (norm.includes("/.claude/") || base === "settings.local.json") {
-    return "claude-code";
-  }
-  if (norm.includes("/claude/claude_desktop_config.json")) {
-    return "claude-desktop";
-  }
-  if (norm.includes("/.codex/")) {
-    return "codex";
-  }
-  if (norm.includes("/.gemini/")) {
-    return "gemini-cli";
-  }
-  if (norm.includes("/.cursor/") || base === ".cursorrules") {
-    return "cursor";
-  }
-  if (norm.includes("/windsurf/") || norm.includes("/.windsurf/")) {
-    return "windsurf";
-  }
-  if (norm.includes("/.vscode/mcp.json") || norm.includes("/code/user/mcp.json")) {
-    return "vscode-mcp";
-  }
-  if (norm.includes("opencode")) {
-    return "opencode";
-  }
-  if (
-    norm.includes("cline_mcp_settings.json") ||
-    norm.includes("/.cline/") ||
-    base === ".clinerules"
-  ) {
-    return "cline";
-  }
-  if (norm.includes("/.continue/")) {
-    return "continue";
-  }
-  if (norm.includes("/.zed/") || norm.includes("/zed/settings.json")) {
-    return "zed";
-  }
-  if (base.startsWith(".aider")) {
-    return "aider";
-  }
-  if (base === ".mcp.json" || base === "mcp.json" || base === "mcp_config.json") {
-    return "cursor";
-  }
-  if (/^\.env(?:\.|$)/.test(base)) {
-    return "dotenv";
-  }
-  return "git-repo";
+  return classifySourcePath(absPath);
 }
 
 function shouldSkipFilename(filePath: string): boolean {

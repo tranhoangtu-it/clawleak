@@ -1,13 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { filterFindingsByBaseline, loadBaseline } from "./baseline.js";
+import { type RawMatch, collectLineMatches } from "./core.js";
 import {
   auditGitHygiene,
   classifyPathSource,
   discoverScanTargets,
   filterTargetsBySource,
 } from "./discovery.js";
-import { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";
+import { maskSecret, secretFingerprint } from "./entropy.js";
 import { BUILTIN_RULES } from "./rules.js";
 import {
   type AgentSource,
@@ -21,39 +22,16 @@ import {
   type Severity,
 } from "./types.js";
 
-export const TOOL_VERSION = "1.12.0";
-const DEFAULT_MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024;
-const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
-
-export interface RawMatch {
-  rule: SecretRule;
-  start: number;
-  end: number;
-  rawSecret: string;
-}
+export const TOOL_VERSION = "1.13.0";
+export { collectLineMatches, type RawMatch };
 
 interface IgnoreConfig {
   ruleIds: Set<string>;
   pathPatterns: RegExp[];
 }
 
-function ruleSpecificity(rule: SecretRule): number {
-  if (
-    rule.id !== "claude-bash-permission-secret" &&
-    rule.id !== "inline-curl-sshpass-auth" &&
-    rule.id !== "inline-shell-env-password" &&
-    rule.id !== "mcp-config-plaintext-secret"
-  ) {
-    return 4;
-  }
-  if (rule.id === "claude-bash-permission-secret") {
-    return 3;
-  }
-  if (rule.id === "inline-curl-sshpass-auth") {
-    return 2;
-  }
-  return 1;
-}
+const DEFAULT_MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024;
+const VALID_SEVERITIES = new Set<Severity>(["critical", "high", "medium", "low"]);
 
 function globToRegExp(pattern: string): RegExp {
   const escaped = pattern
@@ -100,42 +78,6 @@ function isBinaryBuffer(buf: Buffer): boolean {
     }
   }
   return false;
-}
-
-function extractMatchSpan(
-  rule: SecretRule,
-  match: RegExpExecArray,
-): { rawSecret: string; start: number; end: number } | null {
-  const groupIdx = rule.captureGroup;
-  if (groupIdx === undefined) {
-    const raw = match[0];
-    return { rawSecret: raw, start: match.index, end: match.index + raw.length };
-  }
-  const captured = match[groupIdx];
-  if (!captured) {
-    return null;
-  }
-  const withIndices = match as RegExpExecArray & {
-    indices?: Array<[number, number] | undefined>;
-  };
-  const indexedSpan = withIndices.indices?.[groupIdx];
-  if (indexedSpan) {
-    return { rawSecret: captured, start: indexedSpan[0], end: indexedSpan[1] };
-  }
-  const offset = match[0].indexOf(captured);
-  if (offset < 0) {
-    return null;
-  }
-  const start = match.index + offset;
-  return { rawSecret: captured, start, end: start + captured.length };
-}
-
-function spansOverlap(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
-  return aStart < bEnd && bStart < aEnd;
-}
-
-function matchRank(m: RawMatch): number {
-  return ruleSpecificity(m.rule) * 1000 + SEVERITY_RANK[m.rule.severity] * 100 + m.rawSecret.length;
 }
 
 /**
@@ -231,58 +173,6 @@ export function loadCustomRules(cwd: string, rulesFile?: string): SecretRule[] {
       redactionTag,
     };
   });
-}
-
-export function collectLineMatches(
-  lineText: string,
-  relPath: string,
-  source: AgentSource,
-  ignoreRuleIds: Set<string>,
-  extraRules: SecretRule[] = [],
-): RawMatch[] {
-  const candidates: RawMatch[] = [];
-  const rules = extraRules.length > 0 ? [...BUILTIN_RULES, ...extraRules] : BUILTIN_RULES;
-  for (const rule of rules) {
-    if (ignoreRuleIds.has(rule.id)) {
-      continue;
-    }
-    if (rule.fileFilter && !rule.fileFilter(relPath, source)) {
-      continue;
-    }
-    const flags = rule.pattern.flags.includes("d") ? rule.pattern.flags : `${rule.pattern.flags}d`;
-    const regex = new RegExp(rule.pattern.source, flags);
-
-    let match: RegExpExecArray | null = regex.exec(lineText);
-    while (match !== null) {
-      if (match[0].length === 0) {
-        regex.lastIndex++;
-        match = regex.exec(lineText);
-        continue;
-      }
-      const span = extractMatchSpan(rule, match);
-      if (span) {
-        const { rawSecret, start, end } = span;
-        if (
-          !isLikelyPlaceholder(rawSecret) &&
-          (rule.minEntropy === undefined || shannonEntropy(rawSecret) >= rule.minEntropy)
-        ) {
-          candidates.push({ rule, start, end, rawSecret });
-        }
-      }
-      match = regex.exec(lineText);
-    }
-  }
-
-  candidates.sort((a, b) => matchRank(b) - matchRank(a));
-  const accepted: RawMatch[] = [];
-  for (const cand of candidates) {
-    if (accepted.some((prev) => spansOverlap(prev.start, prev.end, cand.start, cand.end))) {
-      continue;
-    }
-    accepted.push(cand);
-  }
-  accepted.sort((a, b) => a.start - b.start);
-  return accepted;
 }
 
 export function scanText(

@@ -1,0 +1,13 @@
+- id: clawleak
+  name: clawleak AI & repo secret scan
+  description: Audit staged/repo files for hardcoded API keys, DB URIs, and leaked AI agent configs
+  entry: clawleak scan --repo-only --fail-on high
+  language: node
+  pass_filenames: false
+
+- id: clawleak-doctor
+  name: clawleak AI hygiene doctor
+  description: Verify .gitignore coverage, tracked credential files, and hook health
+  entry: clawleak doctor --fail-on warning
+  language: node
+  pass_filenames: false

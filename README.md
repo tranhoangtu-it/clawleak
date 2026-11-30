@@ -5,12 +5,26 @@
 **Find, redact, and block plaintext secrets leaked into Claude Code, Cursor, Codex, Gemini CLI, Cline, Continue, Zed, Aider & MCP local files — 100% offline.**
 
 [![CI](https://github.com/tranhoangtu-it/clawleak/actions/workflows/ci.yml/badge.svg)](https://github.com/tranhoangtu-it/clawleak/actions/workflows/ci.yml)
+[![Live Playground](https://img.shields.io/badge/Live_Playground-Try_in_Browser-10B981?style=flat&logo=googlechrome&logoColor=white)](https://tranhoangtu-it.github.io/clawleak/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >= 20](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg)](package.json)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-emerald.svg)](package.json)
 
+**[Try Live Offline Browser Playground](https://tranhoangtu-it.github.io/clawleak/)** — inspect & losslessly redact `.claude/settings.local.json`, `.cursor/mcp.json`, or session `.jsonl` files with zero uploads.
+
 ```bash
-npx clawleak
+# Run immediately via GitHub (no clone needed)
+npx github:tranhoangtu-it/clawleak
+
+# Or install checksum-verified release binary
+curl -fsSL https://raw.githubusercontent.com/tranhoangtu-it/clawleak/main/install.sh | sh
+
+# Windows PowerShell
+irm https://raw.githubusercontent.com/tranhoangtu-it/clawleak/main/install.ps1 | iex
+
+# Homebrew / Scoop
+brew tap tranhoangtu-it/tap https://github.com/tranhoangtu-it/homebrew-tap && brew install clawleak
+scoop bucket add tranhoangtu https://github.com/tranhoangtu-it/scoop-bucket && scoop install clawleak
 ```
 
 <img src="assets/demo.svg" alt="clawleak terminal security audit demo" width="840" />
@@ -50,48 +64,48 @@ Standard secret scanners focus on git blobs and raw text regexes. They do **not*
 
 ```bash
 # Scan discovered AI agent files + current workspace
-npx clawleak
+npx github:tranhoangtu-it/clawleak
 
 # Audit AI agent stores only (skip source files)
-npx clawleak scan --agents-only
+npx github:tranhoangtu-it/clawleak scan --agents-only
 
 # Audit specific agent/file store(s) only
-npx clawleak scan --source cursor,claude-code,dotenv
+npx github:tranhoangtu-it/clawleak scan --source cursor,claude-code,dotenv
 
 # Audit only files changed relative to a git base ref (ideal for PR CI)
-npx clawleak scan --diff origin/main --fail-on high
+npx github:tranhoangtu-it/clawleak scan --diff origin/main --fail-on high
 
 # Audit past git commits for secrets that were later deleted
-npx clawleak history --max-commits 100 --since "30 days ago" --path .env --fail-on high
+npx github:tranhoangtu-it/clawleak history --max-commits 100 --since "30 days ago" --path .env --fail-on high
 
 # CI / GitHub Code Scanning output
-npx clawleak scan --repo-only --fail-on high --format sarif -o clawleak.sarif
+npx github:tranhoangtu-it/clawleak scan --repo-only --fail-on high --format sarif -o clawleak.sarif
 
 # Bootstrap .clawleakignore, starter custom rules & baseline in one command
-npx clawleak init --with-rules --with-baseline
+npx github:tranhoangtu-it/clawleak init --with-rules --with-baseline
 ```
 
 ### 2. Scrub Leaked Secrets Losslessly
 
 ```bash
 # Preview what would be scrubbed without touching any file
-npx clawleak clean
+npx github:tranhoangtu-it/clawleak clean
 
 # Scrub only specific AI agent/config stores cleanly
-npx clawleak clean --source cursor,claude-code --write
+npx github:tranhoangtu-it/clawleak clean --source cursor,claude-code --write
 
 # Apply in place (creates .clawleak.bak backups and verifies JSON/JSONL integrity)
-npx clawleak clean --write
+npx github:tranhoangtu-it/clawleak clean --write
 ```
 
 ### 3. Block Future Leaks & Audit Your Environment (`guard` + `doctor`)
 
 ```bash
 # Harden .gitignore + install Git pre-commit & Claude Code PreToolUse hooks
-npx clawleak guard install
+npx github:tranhoangtu-it/clawleak guard install
 
 # Verify hooks, .gitignore hygiene, and credential permissions in CI or locally
-npx clawleak doctor --fail-on warning
+npx github:tranhoangtu-it/clawleak doctor --fail-on warning
 ```
 
 Claude Code adds an entry in `.claude/settings.json` running `clawleak guard check-stdin`, returning exit code `2` whenever a tool call attempts to inline credentials or read `.env` / `~/.aws/credentials` / SSH private keys into agent transcripts.
@@ -112,20 +126,20 @@ flowchart LR
 
 ---
 
-## Comparison
+## How `clawleak` Compares
 
-| Capability | `clawleak` | Gitleaks / TruffleHog | Manual `.gitignore` |
-|---|---|---|---|
-| Auto-discovers Claude, Codex, Gemini, Cursor, Aider & MCP stores | Yes | No | No |
-| Parses `.claude/settings.local.json` `Bash(...)` rules | Yes | Partial | No |
-| Lossless JSON & JSONL in-place scrubbing with `JSON.parse` guard | Yes | No (read-only) | No |
-| Installs Claude Code `PreToolUse` + Git `pre-commit` hooks | Yes | Git hook only | No |
-| Git hygiene check (tracked vs ignored agent files) | Yes | No | Manual |
-| SARIF 2.1.0 & composite GitHub Action | Yes | Yes | No |
+| Capability | `clawleak` | `gitleaks` | `trufflehog` | `detect-secrets` |
+|---|---|---|---|---|
+| Auto-discovers Claude, Codex, Gemini, Cursor, Aider & MCP stores | **Yes (14 sources)** | Manual | Manual | Manual |
+| Parses `.claude/settings.local.json` `Bash(...)` rules | **Yes** | No | No | No |
+| Lossless JSON & JSONL in-place scrubbing with `JSON.parse` guard | **Yes** | Read-only | Read-only | Read-only |
+| Installs Claude Code `PreToolUse` + Git `pre-commit` hooks | **Yes** | Git hook only | Git hook only | Git hook only |
+| Interactive offline Browser Playground | **[Live Demo](https://tranhoangtu-it.github.io/clawleak/)** | No | No | No |
+| Runtime Dependencies & Action | **0 (CJS + `@v1` Action)** | Go binary | Go binary | Python pkg |
 
 ---
 
-## GitHub Actions Integration
+## GitHub Actions & Pre-Commit Integration
 
 ```yaml
 name: AI Secret Hygiene
@@ -136,11 +150,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tranhoangtu-it/clawleak@v1.12.0
+      - uses: tranhoangtu-it/clawleak@v1
         with:
           target: "."
           fail-on: "high"
           sarif-file: "clawleak.sarif"
+```
+
+Use directly with [`pre-commit`](https://pre-commit.com/) (`.pre-commit-config.yaml`):
+
+```yaml
+repos:
+  - repo: https://github.com/tranhoangtu-it/clawleak
+    rev: v1.13.0
+    hooks:
+      - id: clawleak
+      - id: clawleak-doctor
 ```
 
 ---
@@ -213,6 +238,18 @@ Part of the open-source AI agent infrastructure toolchain by [@tranhoangtu-it](h
 - **[`agentlens`](https://github.com/tranhoangtu-it/agentlens)** — Self-hosted observability, trace replay & prompt evals for AI agents.
 - **[`mcpman`](https://github.com/tranhoangtu-it/mcpman)** — Universal package manager for MCP servers across AI coding clients.
 - **[`mcphub`](https://github.com/tranhoangtu-it/mcphub)** — Curated registry & portability CLI for 40+ MCP servers.
+
+---
+
+## Star History
+
+<a href="https://www.star-history.com/#tranhoangtu-it/clawleak&Date">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=tranhoangtu-it/clawleak&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=tranhoangtu-it/clawleak&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=tranhoangtu-it/clawleak&type=Date" />
+ </picture>
+</a>
 
 ---
 

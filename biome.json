@@ -14,6 +14,6 @@
     "lineEnding": "lf"
   },
   "files": {
-    "ignore": ["dist", "node_modules", "*.d.ts", "coverage"]
+    "ignore": ["dist", "node_modules", "*.d.ts", "coverage", "website"]
   }
 }

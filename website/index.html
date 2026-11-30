@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>clawleak — AI Coding Agent Secret Scanner &amp; Lossless JSONL Redactor</title>
+  <meta name="description" content="Try clawleak 100% client-side in your browser: detect and losslessly scrub plaintext secrets leaked in .claude/settings.local.json, .cursor/mcp.json, and agent JSONL logs." />
+  <meta property="og:title" content="clawleak — Live Offline AI Agent Secret Scanner" />
+  <meta property="og:description" content="90 built-in detectors for Claude Code, Cursor, Codex, Gemini CLI &amp; MCP configs. Zero uploads, zero runtime dependencies, lossless JSON/JSONL AST redaction." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://tranhoangtu-it.github.io/clawleak/" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "clawleak",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Windows, macOS, Linux",
+    "url": "https://tranhoangtu-it.github.io/clawleak/",
+    "codeRepository": "https://github.com/tranhoangtu-it/clawleak",
+    "license": "https://opensource.org/licenses/MIT",
+    "description": "Zero-dependency scanner, lossless JSON/JSONL redactor, and Claude PreToolUse hook guard against AI coding agent secret leaks."
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">&#x1F6E1;</span>
+        <div>
+          <span class="brand-name">clawleak</span>
+          <span class="brand-pill" id="engineBadge">100% Client-Side Engine &middot; 0 Network Requests &middot; 90 Rules</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost" href="https://github.com/tranhoangtu-it/clawleak#readme" target="_blank" rel="noopener">Docs</a>
+        <a class="btn btn-star" href="https://github.com/tranhoangtu-it/clawleak" target="_blank" rel="noopener">&#9733; Star on GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Stop AI Coding Agents From Saving Plaintext Production Secrets</h1>
+      <p class="hero-sub">
+        Clicking <em>&ldquo;Yes, and don&rsquo;t ask again&rdquo;</em> in Claude Code or copying tokens into <code>.cursor/mcp.json</code> leaks API keys and database URLs to disk. Audit and losslessly scrub any file locally in your browser &mdash; nothing leaves this tab.
+      </p>
+    </section>
+
+    <section class="card install-card">
+      <div class="card-head">
+        <h2>Zero-Friction CLI &amp; CI Setup</h2>
+        <div class="tabs" id="installTabs" role="tablist">
+          <button type="button" class="tab active" data-tab="npx">npx (Zero Install)</button>
+          <button type="button" class="tab" data-tab="sh">macOS / Linux (curl)</button>
+          <button type="button" class="tab" data-tab="ps1">Windows (PowerShell)</button>
+          <button type="button" class="tab" data-tab="brew">Homebrew</button>
+          <button type="button" class="tab" data-tab="scoop">Scoop</button>
+          <button type="button" class="tab" data-tab="gha">GitHub Action</button>
+        </div>
+      </div>
+      <div class="code-box">
+        <pre><code id="installCmd">npx github:tranhoangtu-it/clawleak</code></pre>
+        <button type="button" class="btn btn-sm" id="copyInstallBtn">Copy</button>
+      </div>
+    </section>
+
+    <section class="playground-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2>1. Input Config / Session Log</h2>
+          <span class="muted" id="activeLabel">.claude/settings.local.json</span>
+        </div>
+        <div class="preset-bar">
+          <button type="button" class="btn btn-chip active" data-preset="claudeSettings">.claude/settings.local.json</button>
+          <button type="button" class="btn btn-chip" data-preset="cursorMcp">.cursor/mcp.json</button>
+          <button type="button" class="btn btn-chip" data-preset="sessionJsonl">session.jsonl</button>
+          <label class="btn btn-chip file-label">
+            Drop / Choose Local File
+            <input type="file" id="fileInput" accept=".json,.jsonl,.env,.yaml,.yml,.txt,.md,.log" hidden />
+          </label>
+        </div>
+        <div id="dropZone" class="drop-zone">
+          <textarea id="inputEditor" spellcheck="false" aria-label="Config or log input to scan"></textarea>
+        </div>
+        <div class="editor-actions">
+          <button type="button" class="btn btn-primary" id="scanBtn">Scan Offline</button>
+          <button type="button" class="btn btn-accent" id="scrubBtn">Scrub Losslessly ([REDACTED:*])</button>
+          <button type="button" class="btn btn-ghost" id="downloadBtn" disabled>Download Redacted</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>2. Findings &amp; Verified Output</h2>
+          <span class="muted" id="modeBadge">Waiting</span>
+        </div>
+        <div class="stats-row" id="statsRow">
+          <div class="stat"><span class="stat-num" id="statTotal">0</span><span>Findings</span></div>
+          <div class="stat sev-critical"><span class="stat-num" id="statCritical">0</span><span>Critical</span></div>
+          <div class="stat sev-high"><span class="stat-num" id="statHigh">0</span><span>High</span></div>
+          <div class="stat"><span class="stat-num" id="statRules">90</span><span>Rules</span></div>
+        </div>
+        <div id="findingsContainer" class="findings-list"></div>
+        <div class="redacted-wrap" id="redactedWrap" hidden>
+          <div class="redacted-head">
+            <strong id="redactedStatus">Losslessly Scrubbed Output</strong>
+            <button type="button" class="btn btn-sm" id="copyRedactedBtn">Copy Clean Output</button>
+          </div>
+          <pre id="redactedOutput" class="redacted-pre"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>How <code>clawleak</code> Compares</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>clawleak</th>
+              <th>gitleaks</th>
+              <th>trufflehog</th>
+              <th>detect-secrets</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Auto-discovers Claude Code, Cursor, Codex, Gemini, Aider &amp; MCP</td>
+              <td class="yes">Built-in (14 agent sources)</td>
+              <td>Manual paths</td>
+              <td>Manual paths</td>
+              <td>Manual paths</td>
+            </tr>
+            <tr>
+              <td>Parses <code>.claude/settings.local.json</code> <code>Bash(...)</code> allow rules</td>
+              <td class="yes">Yes</td>
+              <td>No</td>
+              <td>No</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>Lossless JSON / JSONL AST scrubbing + <code>JSON.parse</code> validation</td>
+              <td class="yes">Yes (atomic + backup)</td>
+              <td>Read-only</td>
+              <td>Read-only</td>
+              <td>Read-only</td>
+            </tr>
+            <tr>
+              <td>Claude Code <code>PreToolUse</code> hook prevention + Git <code>pre-commit</code></td>
+              <td class="yes">1-command guard</td>
+              <td>Git hook only</td>
+              <td>Git hook only</td>
+              <td>Git hook only</td>
+            </tr>
+            <tr>
+              <td>Runtime Dependencies</td>
+              <td class="yes">0 (Single CJS + Browser ESM)</td>
+              <td>Go binary</td>
+              <td>Go binary</td>
+              <td>Python pkg</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>MIT License &copy; 2026 <a href="https://github.com/tranhoangtu-it" target="_blank" rel="noopener">Tran Hoang Tu</a></span>
+      <span>Part of the open-source AI agent toolchain:
+        <a href="https://tranhoangtu-it.github.io/twokey/" target="_blank" rel="noopener">twokey</a> &middot;
+        <a href="https://tranhoangtu-it.github.io/kvguard/" target="_blank" rel="noopener">kvguard</a> &middot;
+        <a href="https://tranhoangtu-it.github.io/agentlens/" target="_blank" rel="noopener">agentlens</a> &middot;
+        <a href="https://tranhoangtu-it.github.io/mcpman/" target="_blank" rel="noopener">mcpman</a> &middot;
+        <a href="https://tranhoangtu-it.github.io/mcphub/" target="_blank" rel="noopener">mcphub</a>
+      </span>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
