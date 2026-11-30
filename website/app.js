@@ -66,7 +66,7 @@ function buildSamples() {
 }
 
 const INSTALL_SNIPPETS = {
-  npx: "npx github:tranhoangtu-it/clawleak",
+  npx: "npx clawleak",
   sh: "curl -fsSL https://raw.githubusercontent.com/tranhoangtu-it/clawleak/main/install.sh | sh",
   ps1: "irm https://raw.githubusercontent.com/tranhoangtu-it/clawleak/main/install.ps1 | iex",
   brew: "brew tap tranhoangtu-it/tap https://github.com/tranhoangtu-it/homebrew-tap && brew install clawleak",
