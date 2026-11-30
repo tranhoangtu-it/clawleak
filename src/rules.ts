@@ -22,6 +22,10 @@ export const VALID_RULE_SORTS: ReadonlySet<RuleSortField> = new Set([
   "category",
 ]);
 
+export type RuleSortOrder = "asc" | "desc";
+
+export const VALID_RULE_ORDERS: ReadonlySet<RuleSortOrder> = new Set(["asc", "desc"]);
+
 export interface RulesSummary {
   total: number;
   providers: number;
@@ -68,6 +72,7 @@ export interface RuleFilterOptions {
   provider?: string;
   excludeProvider?: string;
   sort?: RuleSortField;
+  order?: RuleSortOrder;
   limit?: number;
 }
 
@@ -110,16 +115,22 @@ export function filterRules(rules: SecretRule[], options: RuleFilterOptions = {}
     }
     return true;
   });
-  if (options.sort) {
-    const sortBy = options.sort;
+  if (options.sort || options.order) {
+    const sortBy = options.sort ?? "id";
+    const asc = options.order ? options.order === "asc" : sortBy !== "severity";
     filtered.sort((a, b) => {
+      let cmp: number;
       if (sortBy === "severity") {
-        return SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.id.localeCompare(b.id);
+        cmp = SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
+      } else if (sortBy === "id") {
+        cmp = a.id.localeCompare(b.id);
+      } else {
+        cmp = a[sortBy].localeCompare(b[sortBy]);
       }
-      if (sortBy === "id") {
-        return a.id.localeCompare(b.id);
+      if (cmp !== 0) {
+        return asc ? cmp : -cmp;
       }
-      return a[sortBy].localeCompare(b[sortBy]) || a.id.localeCompare(b.id);
+      return a.id.localeCompare(b.id);
     });
   }
   return options.limit !== undefined ? filtered.slice(0, options.limit) : filtered;
@@ -1781,5 +1792,60 @@ export const BUILTIN_RULES: SecretRule[] = [
     pattern: /\b[a-f0-9]{32}-us\d{1,2}\b/g,
     minEntropy: 3.2,
     redactionTag: "MAILCHIMP_API_KEY",
+  },
+  {
+    id: "yandex-cloud-iam-token",
+    name: "Yandex Cloud API Key",
+    provider: "Yandex Cloud",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Yandex Cloud service account API key (AQVN*).",
+    pattern: /\bAQVN[A-Za-z0-9_-]{35,48}\b/g,
+    minEntropy: 3.5,
+    redactionTag: "YANDEX_CLOUD_TOKEN",
+  },
+  {
+    id: "bitwarden-access-token",
+    name: "Bitwarden Access Token",
+    provider: "Bitwarden",
+    severity: "high",
+    category: "infra-auth",
+    description: "Bitwarden Secrets Manager machine access token (bws_*).",
+    pattern: /\bbws_[A-Za-z0-9._-]{30,80}\b/g,
+    minEntropy: 3.5,
+    redactionTag: "BITWARDEN_ACCESS_TOKEN",
+  },
+  {
+    id: "mailersend-api-token",
+    name: "MailerSend API Token",
+    provider: "MailerSend",
+    severity: "high",
+    category: "infra-auth",
+    description: "MailerSend transactional email REST API bearer token (mlsn.*).",
+    pattern: /\bmlsn\.[a-f0-9]{64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "MAILERSEND_API_TOKEN",
+  },
+  {
+    id: "upcloud-api-token",
+    name: "UpCloud API Token",
+    provider: "UpCloud",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "UpCloud infrastructure personal API token (ucat_*).",
+    pattern: /\bucat_[A-Za-z0-9_-]{32,64}\b/g,
+    minEntropy: 3.5,
+    redactionTag: "UPCLOUD_API_TOKEN",
+  },
+  {
+    id: "stytch-secret-key",
+    name: "Stytch Secret Key",
+    provider: "Stytch",
+    severity: "high",
+    category: "infra-auth",
+    description: "Stytch authentication project live or test secret key.",
+    pattern: /\bsecret-(?:live|test)-[A-Za-z0-9_-]{24,64}\b/g,
+    minEntropy: 3.5,
+    redactionTag: "STYTCH_SECRET_KEY",
   },
 ];

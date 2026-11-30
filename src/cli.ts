@@ -24,7 +24,9 @@ import {
 import {
   BUILTIN_RULES,
   type RuleSortField,
+  type RuleSortOrder,
   VALID_RULE_CATEGORIES,
+  VALID_RULE_ORDERS,
   VALID_RULE_SORTS,
   filterRules,
   summarizeRules,
@@ -92,13 +94,16 @@ function parseRuleCategoryList(val: string | undefined, flagName: string): RuleC
   return parts.map((part) => parseRuleCategory(part, flagName));
 }
 
-function parseRuleSort(val: string | undefined, flagName: string): RuleSortField {
-  if (!val || !VALID_RULE_SORTS.has(val as RuleSortField)) {
-    throw new Error(
-      `Invalid value '${val ?? ""}' for ${flagName}. Expected id|provider|severity|category.`,
-    );
+function parseEnumFlag<T extends string>(
+  val: string | undefined,
+  valid: ReadonlySet<T>,
+  expected: string,
+  flagName: string,
+): T {
+  if (!val || !valid.has(val as T)) {
+    throw new Error(`Invalid value '${val ?? ""}' for ${flagName}. Expected ${expected}.`);
   }
-  return val as RuleSortField;
+  return val as T;
 }
 
 function parseDoctorThreshold(val: string | undefined, flagName: string): "warning" | "error" {
@@ -162,6 +167,7 @@ function helpText(): string {
     "      --provider <name>     Filter 'rules' by provider name substring (e.g. Slack)",
     "      --exclude-provider <csv> Exclude 'rules' matching provider name(s)",
     "      --sort <field>        Sort 'rules' by id|provider|severity|category",
+    "      --order <dir>         Sort direction for 'rules' (asc|desc)",
     "      --limit <n>           Limit maximum number of 'rules' returned (1..5000)",
     "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
     "      --only-custom         Inspect only user-defined rules from .clawleak.rules.json / --rules",
@@ -261,6 +267,7 @@ interface ParsedCli {
   ruleProvider?: string;
   excludeProvider?: string;
   ruleSort?: RuleSortField;
+  ruleOrder?: RuleSortOrder;
   ruleLimit?: number;
   ruleQuery?: string;
   onlyCustom: boolean;
@@ -457,7 +464,20 @@ function parseArgs(argv: string[]): ParsedCli {
       parsed.excludeProvider = readNextArg(argv, i, arg);
       i++;
     } else if (arg === "--sort") {
-      parsed.ruleSort = parseRuleSort(readNextArg(argv, i, arg), arg);
+      parsed.ruleSort = parseEnumFlag(
+        readNextArg(argv, i, arg),
+        VALID_RULE_SORTS,
+        "id|provider|severity|category",
+        arg,
+      );
+      i++;
+    } else if (arg === "--order") {
+      parsed.ruleOrder = parseEnumFlag(
+        readNextArg(argv, i, arg),
+        VALID_RULE_ORDERS,
+        "asc|desc",
+        arg,
+      );
       i++;
     } else if (arg === "--limit") {
       parsed.ruleLimit = parseBoundedIntFlag(readNextArg(argv, i, arg), arg);
@@ -630,6 +650,7 @@ async function main(): Promise<void> {
       provider: cli.ruleProvider,
       excludeProvider: cli.excludeProvider,
       sort: cli.ruleSort,
+      order: cli.ruleOrder,
       limit: cli.ruleLimit,
       query: cli.ruleQuery,
     });

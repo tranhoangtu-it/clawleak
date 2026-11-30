@@ -40,9 +40,13 @@ export {
   BUILTIN_RULES,
   filterRules,
   type RuleFilterOptions,
+  type RuleSortField,
+  type RuleSortOrder,
   type RulesSummary,
   summarizeRules,
   VALID_RULE_CATEGORIES,
+  VALID_RULE_ORDERS,
+  VALID_RULE_SORTS,
 } from "./rules.js";
 export {
   collectLineMatches,

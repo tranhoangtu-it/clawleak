@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 150 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(150);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(150);
+  it("exports 155 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(155);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(155);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(150);
+    expect(summary.total).toBe(155);
     expect(summary.providers).toBeGreaterThanOrEqual(97);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(150);
+    ).toBe(155);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(150);
+    ).toBe(155);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -886,5 +886,34 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "frameio-developer-token",
       "mailchimp-api-key",
     ]);
+  });
+
+  it("detects v1.26.0 Yandex Cloud, Bitwarden, MailerSend, UpCloud, and Stytch tokens without collisions", () => {
+    const yandexTok = `AQVN${"9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1mR7a"}`;
+    const bitwardenTok = ["bws", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1mR7a"].join("_");
+    const mailersendTok = [
+      "mlsn",
+      "a4f9c2e8b1d7036a5c9e4f8b2d1a7c3e908f12ab4c7e5d2a1b3f609d8c7e4a12",
+    ].join(".");
+    const upcloudTok = ["ucat", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1"].join("_");
+    const stytchKey = ["secret", "live", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN"].join("-");
+    const sample = [
+      `YANDEX=${yandexTok}`,
+      `BITWARDEN=${bitwardenTok}`,
+      `MAILERSEND=${mailersendTok}`,
+      `UPCLOUD=${upcloudTok}`,
+      `STYTCH=${stytchKey}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "yandex-cloud-iam-token",
+      "bitwarden-access-token",
+      "mailersend-api-token",
+      "upcloud-api-token",
+      "stytch-secret-key",
+    ]);
+
+    const descRules = filterRules(BUILTIN_RULES, { provider: "Slack", sort: "id", order: "desc" });
+    expect(descRules[0]?.id).toBe("slack-webhook");
   });
 });
