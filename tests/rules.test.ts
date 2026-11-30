@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 125 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(125);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(125);
+  it("exports 130 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(130);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(130);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -340,7 +340,11 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     expect(aiRules.every((r) => r.category === "ai-llm")).toBe(true);
 
     const doMatch = filterRules(BUILTIN_RULES, { category: "cloud-vcs", query: "digitalocean" });
-    expect(doMatch.map((r) => r.id)).toEqual(["digitalocean-pat", "digitalocean-oauth-token"]);
+    expect(doMatch.map((r) => r.id)).toEqual([
+      "digitalocean-pat",
+      "digitalocean-oauth-token",
+      "digitalocean-refresh-token",
+    ]);
   });
 
   it("matches env-paired Cohere, Mistral AI, and Deepgram keys cleanly", () => {
@@ -461,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(125);
-    expect(summary.providers).toBeGreaterThanOrEqual(88);
+    expect(summary.total).toBe(130);
+    expect(summary.providers).toBeGreaterThanOrEqual(89);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(125);
+    ).toBe(130);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(125);
+    ).toBe(130);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -615,6 +619,7 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     expect(sorted.map((r) => r.id)).toEqual([
       "gitlab-pat",
       "gitlab-deploy-token",
+      "gitlab-k8s-agent-token",
       "gitlab-runner-token",
       "gitlab-trigger-token",
     ]);
@@ -735,5 +740,46 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     const criticalOnly = filterRules(BUILTIN_RULES, { minSeverity: "critical" });
     expect(criticalOnly.length).toBeGreaterThan(0);
     expect(criticalOnly.every((r) => r.severity === "critical")).toBe(true);
+  });
+
+  it("detects v1.21.0 GitLab Agent, Clojars, Dynatrace, DigitalOcean Refresh, and Linear OAuth tokens and excludes categories cleanly", () => {
+    const glAgent = ["glagent", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4vN9pL1mR7"].join("-");
+    const clojars = ["CLOJARS", "9a4f1c8e2b7d036a5c1f4e8b2d9a7c3e6f0b4d8a1c5e"].join("_");
+    const dynatrace = [
+      "dt0c01",
+      "A9B8C7D6E5F4G3H2J1K0M9N8",
+      "A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6S7T8U9V0W1X2Y3Z4A5B6C7D8E9F0G1H2",
+    ].join(".");
+    const doRefresh = [
+      "dor_v1",
+      "9a4f1c8e2b7d036a5c1f4e8b2d9a7c3e6f0b4d8a1c5e9f2b3d7a4c8e1f0b5d9a",
+    ].join("_");
+    const linearOauth = [
+      "lin_oauth",
+      "8e2b7d036a5c1f4e9a4f1c2d9a7c3e6b0f1d2e3a4b5c6d7e8f9a0b1c2d3e4f5a",
+    ].join("_");
+    const sample = [
+      `GL_AGENT=${glAgent}`,
+      `CLOJARS=${clojars}`,
+      `DYNATRACE=${dynatrace}`,
+      `DO_REF=${doRefresh}`,
+      `LINEAR_OA=${linearOauth}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "gitlab-k8s-agent-token",
+      "clojars-deploy-token",
+      "dynatrace-api-token",
+      "digitalocean-refresh-token",
+      "linear-oauth-token",
+    ]);
+
+    const filtered = filterRules(BUILTIN_RULES, {
+      excludeCategory: ["agent-config", "infra-auth"],
+    });
+    expect(filtered.some((r) => r.category === "agent-config" || r.category === "infra-auth")).toBe(
+      false,
+    );
+    expect(filtered.length).toBeLessThan(BUILTIN_RULES.length);
   });
 });

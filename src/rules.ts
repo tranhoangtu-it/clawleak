@@ -61,6 +61,7 @@ export function summarizeRules(rules: SecretRule[]): RulesSummary {
 
 export interface RuleFilterOptions {
   category?: RuleCategory;
+  excludeCategory?: RuleCategory[];
   query?: string;
   severity?: Severity;
   minSeverity?: Severity;
@@ -73,12 +74,16 @@ export interface RuleFilterOptions {
 export function filterRules(rules: SecretRule[], options: RuleFilterOptions = {}): SecretRule[] {
   const query = options.query?.trim().toLowerCase();
   const provider = options.provider?.trim().toLowerCase();
+  const excludedCategories = options.excludeCategory ?? [];
   const excludedProviders = (options.excludeProvider ?? "")
     .split(",")
     .map((p) => p.trim().toLowerCase())
     .filter(Boolean);
   const filtered = rules.filter((r) => {
     if (options.category && r.category !== options.category) {
+      return false;
+    }
+    if (excludedCategories.length > 0 && excludedCategories.includes(r.category)) {
       return false;
     }
     if (options.severity && r.severity !== options.severity) {
@@ -1501,5 +1506,60 @@ export const BUILTIN_RULES: SecretRule[] = [
     pattern: /\bhkdk_(?:live|test)_[A-Za-z0-9_-]{24,64}\b/g,
     minEntropy: 3.3,
     redactionTag: "HOOKDECK_API_KEY",
+  },
+  {
+    id: "gitlab-k8s-agent-token",
+    name: "GitLab Kubernetes Agent Token",
+    provider: "GitLab",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "GitLab Agent for Kubernetes cluster registration token (glagent-*).",
+    pattern: /\bglagent-[A-Za-z0-9_-]{40,64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "GITLAB_K8S_AGENT_TOKEN",
+  },
+  {
+    id: "clojars-deploy-token",
+    name: "Clojars Deploy Token",
+    provider: "Clojars",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Clojars Clojure artifact repository deploy token (CLOJARS_*).",
+    pattern: /\bCLOJARS_[a-fA-F0-9]{40,64}\b/g,
+    minEntropy: 3.2,
+    redactionTag: "CLOJARS_DEPLOY_TOKEN",
+  },
+  {
+    id: "dynatrace-api-token",
+    name: "Dynatrace API Token",
+    provider: "Dynatrace",
+    severity: "high",
+    category: "infra-auth",
+    description: "Dynatrace platform API access token (dt0c01.*).",
+    pattern: /\bdt0c01\.[A-Z0-9]{24}\.[A-Z0-9]{64}\b/g,
+    minEntropy: 3.3,
+    redactionTag: "DYNATRACE_API_TOKEN",
+  },
+  {
+    id: "digitalocean-refresh-token",
+    name: "DigitalOcean OAuth Refresh Token",
+    provider: "DigitalOcean",
+    severity: "critical",
+    category: "cloud-vcs",
+    description: "DigitalOcean OAuth refresh token (dor_v1_*).",
+    pattern: /\bdor_v1_[a-f0-9]{64}\b/g,
+    minEntropy: 3.2,
+    redactionTag: "DIGITALOCEAN_REFRESH_TOKEN",
+  },
+  {
+    id: "linear-oauth-token",
+    name: "Linear OAuth Access Token",
+    provider: "Linear",
+    severity: "high",
+    category: "cloud-vcs",
+    description: "Linear workspace OAuth access token (lin_oauth_*).",
+    pattern: /\blin_oauth_[a-f0-9]{64}\b/g,
+    minEntropy: 3.2,
+    redactionTag: "LINEAR_OAUTH_TOKEN",
   },
 ];

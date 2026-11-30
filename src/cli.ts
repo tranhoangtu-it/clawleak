@@ -66,6 +66,19 @@ function parseRuleCategory(val: string | undefined, flagName: string): RuleCateg
   return val as RuleCategory;
 }
 
+function parseRuleCategoryList(val: string | undefined, flagName: string): RuleCategory[] {
+  const parts = (val ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) {
+    throw new Error(
+      `Invalid value '${val ?? ""}' for ${flagName}. Expected comma-separated ai-llm|cloud-vcs|infra-auth|agent-config.`,
+    );
+  }
+  return parts.map((part) => parseRuleCategory(part, flagName));
+}
+
 function parseRuleSort(val: string | undefined, flagName: string): RuleSortField {
   if (!val || !VALID_RULE_SORTS.has(val as RuleSortField)) {
     throw new Error(
@@ -130,6 +143,7 @@ function helpText(): string {
     "      --grep <pattern>      Filter 'history' commits by commit message pattern",
     "      --path <subpath>      Scope 'history' diff scanning to a specific file or subpath",
     "      --category <cat>      Filter 'rules' by category (ai-llm|cloud-vcs|infra-auth|agent-config)",
+    "      --exclude-category <csv> Exclude 'rules' matching category(ies)",
     "      --severity <lvl>      Filter 'rules' by severity (critical|high|medium|low)",
     "      --provider <name>     Filter 'rules' by provider name substring (e.g. Slack)",
     "      --exclude-provider <csv> Exclude 'rules' matching provider name(s)",
@@ -142,7 +156,7 @@ function helpText(): string {
     "      --baseline <file>     Suppress known findings in baseline JSON (.clawleak-baseline.json)",
     "      --write-baseline <f>  Save current findings snapshot into a baseline JSON file",
     "      --no-baseline         Ignore .clawleak-baseline.json auto-loading during scan",
-    "      --min-severity <lvl>  Filter findings or 'rules' >= critical|high|medium|low",
+    "      --min-severity <lvl>  Filter scan, history, badge, or 'rules' >= critical|high|medium|low",
     "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
     "      --only-issues         Show only warning/error checks in 'doctor' output",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
@@ -224,6 +238,7 @@ interface ParsedCli {
   pathSpec?: string;
   maxCommits?: number;
   ruleCategory?: RuleCategory;
+  excludeCategories: RuleCategory[];
   ruleSeverity?: Severity;
   ruleProvider?: string;
   excludeProvider?: string;
@@ -285,6 +300,7 @@ function parseArgs(argv: string[]): ParsedCli {
     claudeHook: true,
     gitignore: true,
     noBaseline: false,
+    excludeCategories: [],
     ignoreRules: [],
   };
 
@@ -387,6 +403,13 @@ function parseArgs(argv: string[]): ParsedCli {
       i++;
     } else if (arg === "--category") {
       parsed.ruleCategory = parseRuleCategory(readNextArg(argv, i, arg), arg);
+      i++;
+    } else if (arg === "--exclude-category") {
+      for (const cat of parseRuleCategoryList(readNextArg(argv, i, arg), arg)) {
+        if (!parsed.excludeCategories.includes(cat)) {
+          parsed.excludeCategories.push(cat);
+        }
+      }
       i++;
     } else if (arg === "--severity") {
       parsed.ruleSeverity = parseSeverity(readNextArg(argv, i, arg), arg);
@@ -555,6 +578,7 @@ async function main(): Promise<void> {
     const sourceRules = cli.onlyCustom ? customRules : [...BUILTIN_RULES, ...customRules];
     const allRules = filterRules(sourceRules, {
       category: cli.ruleCategory,
+      excludeCategory: cli.excludeCategories.length > 0 ? cli.excludeCategories : undefined,
       severity: cli.ruleSeverity,
       minSeverity: cli.minSeverity,
       provider: cli.ruleProvider,
@@ -611,6 +635,7 @@ async function main(): Promise<void> {
       rulesFile: cli.rulesFile,
       baselineFile: cli.baselineFile,
       noBaseline: cli.noBaseline,
+      minSeverity: cli.minSeverity,
       ignoreRules: cli.ignoreRules,
     });
     if (cli.json) {

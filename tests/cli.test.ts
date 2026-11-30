@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.20.0");
+    expect(ver.stdout.trim()).toBe("1.21.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -42,6 +42,8 @@ describe("clawleak compiled CLI E2E", () => {
     expect(help.stdout).toContain("--diff <ref>");
     expect(help.stdout).toContain("--format <fmt>");
     expect(help.stdout).toContain("--junit");
+    expect(help.stdout).toContain("--category <cat>");
+    expect(help.stdout).toContain("--exclude-category <csv>");
     expect(help.stdout).toContain("--provider <name>");
     expect(help.stdout).toContain("--exclude-provider <csv>");
     expect(help.stdout).toContain("--sort <field>");
@@ -52,7 +54,7 @@ describe("clawleak compiled CLI E2E", () => {
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(125);
+    expect(parsed.count).toBe(130);
 
     const critRules = spawnSync(
       "node",
@@ -77,10 +79,11 @@ describe("clawleak compiled CLI E2E", () => {
       count: number;
       rules: Array<{ id: string }>;
     };
-    expect(parsedFiltered.count).toBe(2);
+    expect(parsedFiltered.count).toBe(3);
     expect(parsedFiltered.rules.map((r) => r.id)).toEqual([
       "digitalocean-pat",
       "digitalocean-oauth-token",
+      "digitalocean-refresh-token",
     ]);
 
     const slackCapped = spawnSync(
@@ -384,14 +387,14 @@ describe("clawleak compiled CLI E2E", () => {
       bySeverity: Record<string, number>;
       byCategory: Record<string, number>;
     };
-    expect(statsPayload.total).toBe(126);
-    expect(statsPayload.providers).toBeGreaterThanOrEqual(88);
+    expect(statsPayload.total).toBe(131);
+    expect(statsPayload.providers).toBeGreaterThanOrEqual(89);
 
     const statsText = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats"], {
       encoding: "utf-8",
     });
     expect(statsText.status).toBe(0);
-    expect(statsText.stdout).toContain("Rule coverage: 126 rule(s) across");
+    expect(statsText.stdout).toContain("Rule coverage: 131 rule(s) across");
 
     const sortedRules = spawnSync(
       "node",
@@ -432,5 +435,63 @@ describe("clawleak compiled CLI E2E", () => {
     };
     expect(minSevParsed.count).toBeGreaterThan(0);
     expect(minSevParsed.rules.every((r) => r.severity === "critical")).toBe(true);
+
+    const exclCatRules = spawnSync(
+      "node",
+      [CLI_PATH, "rules", "--exclude-category", "agent-config,infra-auth", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(exclCatRules.status).toBe(0);
+    const exclCatParsed = JSON.parse(exclCatRules.stdout) as {
+      count: number;
+      rules: Array<{ category: string }>;
+    };
+    expect(exclCatParsed.count).toBeGreaterThan(0);
+    expect(
+      exclCatParsed.rules.every(
+        (r) => r.category !== "agent-config" && r.category !== "infra-auth",
+      ),
+    ).toBe(true);
+
+    const badExclCat = spawnSync("node", [CLI_PATH, "rules", "--exclude-category", "bogus"], {
+      encoding: "utf-8",
+    });
+    expect(badExclCat.status).toBe(2);
+    expect(badExclCat.stderr).toContain("Invalid value 'bogus' for --exclude-category");
+
+    const badgeBox = makeSandbox();
+    const synthDynatrace = [
+      "dt0c01",
+      "A9B8C7D6E5F4G3H2J1K0M9N8",
+      "A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6S7T8U9V0W1X2Y3Z4A5B6C7D8E9F0G1H2",
+    ].join(".");
+    fs.writeFileSync(path.join(badgeBox.cwd, ".gitignore"), ".env\n");
+    fs.writeFileSync(path.join(badgeBox.cwd, ".env"), `DYNATRACE=${synthDynatrace}\n`);
+    const badgeDefault = spawnSync(
+      "node",
+      [CLI_PATH, "badge", "--cwd", badgeBox.cwd, "--home", badgeBox.homeDir, "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(badgeDefault.status).toBe(0);
+    expect((JSON.parse(badgeDefault.stdout) as { message: string }).message).toBe("90/100 (A)");
+
+    const badgeMinSev = spawnSync(
+      "node",
+      [
+        CLI_PATH,
+        "badge",
+        "--cwd",
+        badgeBox.cwd,
+        "--home",
+        badgeBox.homeDir,
+        "--min-severity",
+        "critical",
+        "--json",
+      ],
+      { encoding: "utf-8" },
+    );
+    expect(badgeMinSev.status).toBe(0);
+    const badgePayload = JSON.parse(badgeMinSev.stdout) as { message: string };
+    expect(badgePayload.message).toBe("100/100 (A+)");
   });
 });
