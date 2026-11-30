@@ -135,6 +135,7 @@ function helpText(): string {
     "      --sort <field>        Sort 'rules' by id|provider|severity|category",
     "      --limit <n>           Limit maximum number of 'rules' returned (1..5000)",
     "  -q, --search <query>      Filter 'rules' by keyword across id, provider, and description",
+    "      --only-custom         Inspect only user-defined rules from .clawleak.rules.json / --rules",
     "      --stats               Summarize 'rules' totals by severity and category",
     "      --rules <file>        Load custom regex rules JSON (default: .clawleak.rules.json)",
     "      --baseline <file>     Suppress known findings in baseline JSON (.clawleak-baseline.json)",
@@ -226,6 +227,7 @@ interface ParsedCli {
   ruleSort?: RuleSortField;
   ruleLimit?: number;
   ruleQuery?: string;
+  onlyCustom: boolean;
   stats: boolean;
   json: boolean;
   sarif: boolean;
@@ -261,6 +263,7 @@ function parseArgs(argv: string[]): ParsedCli {
     agentsOnly: false,
     repoOnly: false,
     staged: false,
+    onlyCustom: false,
     stats: false,
     json: false,
     sarif: false,
@@ -395,6 +398,8 @@ function parseArgs(argv: string[]): ParsedCli {
     } else if (arg === "-q" || arg === "--search") {
       parsed.ruleQuery = readNextArg(argv, i, arg);
       i++;
+    } else if (arg === "--only-custom") {
+      parsed.onlyCustom = true;
     } else if (arg === "--stats") {
       parsed.stats = true;
     } else if (arg === "--format") {
@@ -536,7 +541,8 @@ async function main(): Promise<void> {
   if (cli.command === "rules") {
     const cwd = path.resolve(cli.cwd ?? process.cwd());
     const customRules = loadCustomRules(cwd, cli.rulesFile);
-    const allRules = filterRules([...BUILTIN_RULES, ...customRules], {
+    const sourceRules = cli.onlyCustom ? customRules : [...BUILTIN_RULES, ...customRules];
+    const allRules = filterRules(sourceRules, {
       category: cli.ruleCategory,
       severity: cli.ruleSeverity,
       provider: cli.ruleProvider,

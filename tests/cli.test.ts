@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.16.0");
+    expect(ver.stdout.trim()).toBe("1.17.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -45,11 +45,12 @@ describe("clawleak compiled CLI E2E", () => {
     expect(help.stdout).toContain("--provider <name>");
     expect(help.stdout).toContain("--sort <field>");
     expect(help.stdout).toContain("--limit <n>");
+    expect(help.stdout).toContain("--only-custom");
 
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(105);
+    expect(parsed.count).toBe(110);
 
     const critRules = spawnSync(
       "node",
@@ -381,14 +382,14 @@ describe("clawleak compiled CLI E2E", () => {
       bySeverity: Record<string, number>;
       byCategory: Record<string, number>;
     };
-    expect(statsPayload.total).toBe(106);
-    expect(statsPayload.providers).toBeGreaterThanOrEqual(76);
+    expect(statsPayload.total).toBe(111);
+    expect(statsPayload.providers).toBeGreaterThanOrEqual(79);
 
     const statsText = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats"], {
       encoding: "utf-8",
     });
     expect(statsText.status).toBe(0);
-    expect(statsText.stdout).toContain("Rule coverage: 106 rule(s) across");
+    expect(statsText.stdout).toContain("Rule coverage: 111 rule(s) across");
 
     const sortedRules = spawnSync(
       "node",

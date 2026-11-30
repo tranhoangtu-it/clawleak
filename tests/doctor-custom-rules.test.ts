@@ -218,7 +218,20 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
       { encoding: "utf-8" },
     );
     expect(rulesRes.status).toBe(0);
-    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(106);
+    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(111);
+
+    const onlyCustomRes = spawnSync(
+      "node",
+      [CLI_PATH, "rules", "--cwd", cwd, "--rules", customFile, "--only-custom", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(onlyCustomRes.status).toBe(0);
+    const onlyCustomPayload = JSON.parse(onlyCustomRes.stdout) as {
+      count: number;
+      rules: Array<{ id: string }>;
+    };
+    expect(onlyCustomPayload.count).toBe(1);
+    expect(onlyCustomPayload.rules.map((r) => r.id)).toEqual(["team-vault-token"]);
 
     const sarifRes = spawnSync(
       "node",

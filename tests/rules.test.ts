@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 105 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(105);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(105);
+  it("exports 110 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(110);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(110);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -461,20 +461,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(105);
-    expect(summary.providers).toBeGreaterThanOrEqual(76);
+    expect(summary.total).toBe(110);
+    expect(summary.providers).toBeGreaterThanOrEqual(79);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(105);
+    ).toBe(110);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(105);
+    ).toBe(110);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -612,12 +612,42 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       provider: "GitLab",
       sort: "severity",
     });
-    expect(sorted.map((r) => r.id)).toEqual(["gitlab-pat", "gitlab-runner-token"]);
+    expect(sorted.map((r) => r.id)).toEqual([
+      "gitlab-pat",
+      "gitlab-deploy-token",
+      "gitlab-runner-token",
+    ]);
     const byIdDescProvider = filterRules(BUILTIN_RULES, {
       provider: "Slack",
       sort: "id",
       limit: 2,
     });
     expect(byIdDescProvider.map((r) => r.id)).toEqual(["slack-app-level-token", "slack-token"]);
+  });
+
+  it("detects v1.17.0 Prefect, dbt Cloud, Bitbucket, GitLab Deploy, and Grafana Cloud tokens without colliding with sibling rules", () => {
+    const prefectTok = ["pnu", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4"].join("_");
+    const dbtTok = ["dbtu", "8aB3cD5eF7gH9jK1mN3pQ5rS7tU"].join("_");
+    const bitbucketTok = ["ATBB", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sQ4"].join("");
+    const glDeployTok = ["gldt", "9xK2mP4qR7vL1nW5tY3bZ6cF"].join("-");
+    const grafanaCloudTok = [
+      "glc",
+      "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9_9xK2mP4qR7vL1nW5tY3bZ6cF",
+    ].join("_");
+    const sample = [
+      `PREFECT=${prefectTok}`,
+      `DBT=${dbtTok}`,
+      `BITBUCKET=${bitbucketTok}`,
+      `GL_DEPLOY=${glDeployTok}`,
+      `GRAFANA_CLOUD=${grafanaCloudTok}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "prefect-api-key",
+      "dbt-cloud-token",
+      "bitbucket-api-token",
+      "gitlab-deploy-token",
+      "grafana-cloud-token",
+    ]);
   });
 });
