@@ -223,8 +223,9 @@ export function formatMarkdownReport(report: ScanReport): string {
   if (report.gitIssues.length > 0) {
     lines.push("### Git Hygiene Warnings", "");
     for (const issue of report.gitIssues) {
+      const tracking = issue.trackedInGit ? "tracked in Git" : "not in .gitignore";
       lines.push(
-        `- **${escapeMd(issue.path)}** (${issue.severity}): ${escapeMd(issue.recommendation)}`,
+        `- **${escapeMd(issue.path)}** (\`${issue.severity}\`, ${tracking}): ${escapeMd(issue.recommendation)}`,
       );
     }
     lines.push("");

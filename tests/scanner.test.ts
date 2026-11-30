@@ -218,12 +218,23 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
           trackedInGit: true,
           recommendation: "Untrack | scrub git history",
         },
+        {
+          path: ".cursor/mcp.json",
+          severity: "medium",
+          trackedInGit: false,
+          recommendation: "Add .cursor/mcp.json to .gitignore",
+        },
       ],
     });
-    expect(mdGitReport).toContain("- **Git Hygiene Warnings:** `1`");
+    expect(mdGitReport).toContain("- **Git Hygiene Warnings:** `2`");
     expect(mdGitReport).toContain("`dir\\|name/.env:1`");
     expect(mdGitReport).toContain("`ghp_ab\\|cd`");
-    expect(mdGitReport).toContain("**secrets\\|dir/.env** (high): Untrack \\| scrub git history");
+    expect(mdGitReport).toContain(
+      "**secrets\\|dir/.env** (`high`, tracked in Git): Untrack \\| scrub git history",
+    );
+    expect(mdGitReport).toContain(
+      "**.cursor/mcp.json** (`medium`, not in .gitignore): Add .cursor/mcp.json to .gitignore",
+    );
 
     const badge = JSON.parse(formatBadgeJson(report)) as {
       schemaVersion: number;
