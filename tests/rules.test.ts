@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 110 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(110);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(110);
+  it("exports 115 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(115);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(115);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -461,20 +461,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(110);
-    expect(summary.providers).toBeGreaterThanOrEqual(79);
+    expect(summary.total).toBe(115);
+    expect(summary.providers).toBeGreaterThanOrEqual(83);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(110);
+    ).toBe(115);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(110);
+    ).toBe(115);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -616,6 +616,7 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "gitlab-pat",
       "gitlab-deploy-token",
       "gitlab-runner-token",
+      "gitlab-trigger-token",
     ]);
     const byIdDescProvider = filterRules(BUILTIN_RULES, {
       provider: "Slack",
@@ -648,6 +649,33 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "bitbucket-api-token",
       "gitlab-deploy-token",
       "grafana-cloud-token",
+    ]);
+  });
+
+  it("detects v1.18.0 Terraform Cloud, Docker Hub, GitLab Trigger, crates.io, and NuGet tokens cleanly", () => {
+    const tfTok = [
+      "9xK2mP4qR7vL1n",
+      "atlasv1",
+      "8aB3cD5eF7gH9jK1mN3pQ5rS7tU9vW1xY3zAbC5dE7fG9hJ1kM3nP5qR7sT9uV",
+    ].join(".");
+    const dockerTok = ["dckr_pat", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8d"].join("_");
+    const glTriggerTok = ["glptt", "9xK2mP4qR7vL1nW5tY3bZ6cF"].join("-");
+    const cratesTok = ["cio", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2s"].join("");
+    const nugetTok = ["oy2", "a8b3cd5ef7gh9jk1mn3pq5rs7tu9vw1xy3z4ab5cd6e"].join("");
+    const sample = [
+      `TFE=${tfTok}`,
+      `DOCKER=${dockerTok}`,
+      `GL_TRIGGER=${glTriggerTok}`,
+      `CRATES=${cratesTok}`,
+      `NUGET=${nugetTok}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "terraform-cloud-token",
+      "docker-hub-pat",
+      "gitlab-trigger-token",
+      "crates-io-token",
+      "nuget-api-key",
     ]);
   });
 });

@@ -7,6 +7,7 @@ import {
   classifyPathSource,
   cleanFiles,
   discoverScanTargets,
+  filterDoctorChecks,
   formatDoctorReport,
   formatSarifReport,
   installGuards,
@@ -157,6 +158,10 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
     expect(shouldFailDoctor(warnReport, "error")).toBe(true);
     expect(shouldFailDoctor(warnReport, "warning")).toBe(true);
     expect(formatDoctorReport(warnReport)).toContain("[ERR ]");
+    const issuesOnly = filterDoctorChecks(warnReport, true);
+    expect(issuesOnly.checks.length).toBeGreaterThanOrEqual(1);
+    expect(issuesOnly.checks.every((c) => c.status !== "ok")).toBe(true);
+    expect(issuesOnly.summary).toEqual(warnReport.summary);
 
     // Remediate: untrack .env, install guards, harden permissions
     execFileSync("git", ["rm", "--cached", ".env"], { cwd, stdio: "ignore" });
@@ -171,6 +176,9 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
     expect(cleanReport.summary.warnings).toBe(0);
     expect(cleanReport.summary.ok).toBe(4);
     expect(shouldFailDoctor(cleanReport, "warning")).toBe(false);
+    const cleanIssuesOnly = filterDoctorChecks(cleanReport, true);
+    expect(cleanIssuesOnly.checks).toHaveLength(0);
+    expect(formatDoctorReport(cleanIssuesOnly)).toContain("No warning or error checks to display.");
   });
 
   it("runs compiled CLI doctor and --rules subcommands end-to-end", () => {
@@ -185,6 +193,20 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
     expect(docWarn.status).toBe(1);
     const parsedDoc = JSON.parse(docWarn.stdout) as { summary: { warnings: number } };
     expect(parsedDoc.summary.warnings).toBeGreaterThanOrEqual(2);
+
+    const docOnlyIssues = spawnSync(
+      "node",
+      [CLI_PATH, "doctor", "--cwd", cwd, "--home", homeDir, "--only-issues", "--json"],
+      { encoding: "utf-8" },
+    );
+    expect(docOnlyIssues.status).toBe(0);
+    const parsedIssues = JSON.parse(docOnlyIssues.stdout) as {
+      checks: Array<{ status: string }>;
+      summary: { ok: number; warnings: number };
+    };
+    expect(parsedIssues.checks.length).toBeGreaterThanOrEqual(2);
+    expect(parsedIssues.checks.every((c) => c.status !== "ok")).toBe(true);
+    expect(parsedIssues.summary.ok).toBeGreaterThanOrEqual(1);
 
     const docErr = spawnSync(
       "node",
@@ -218,7 +240,7 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
       { encoding: "utf-8" },
     );
     expect(rulesRes.status).toBe(0);
-    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(111);
+    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(116);
 
     const onlyCustomRes = spawnSync(
       "node",

@@ -179,6 +179,16 @@ export function runDoctor(options: DoctorOptions = {}): DoctorReport {
   };
 }
 
+export function filterDoctorChecks(report: DoctorReport, onlyIssues: boolean): DoctorReport {
+  if (!onlyIssues) {
+    return report;
+  }
+  return {
+    ...report,
+    checks: report.checks.filter((c) => c.status !== "ok"),
+  };
+}
+
 export function shouldFailDoctor(report: DoctorReport, threshold?: "warning" | "error"): boolean {
   if (!threshold) {
     return false;
@@ -200,10 +210,14 @@ export function formatDoctorReport(report: DoctorReport): string {
     `Summary: ${report.summary.ok} ok, ${report.summary.warnings} warning(s), ${report.summary.errors} error(s)`,
     "",
   ];
-  for (const c of report.checks) {
-    lines.push(`[${labelMap[c.status]}] ${c.name}: ${c.detail}`);
-    if (c.recommendation) {
-      lines.push(`       -> ${c.recommendation}`);
+  if (report.checks.length === 0) {
+    lines.push("No warning or error checks to display.");
+  } else {
+    for (const c of report.checks) {
+      lines.push(`[${labelMap[c.status]}] ${c.name}: ${c.detail}`);
+      if (c.recommendation) {
+        lines.push(`       -> ${c.recommendation}`);
+      }
     }
   }
   return `${lines.join("\n")}\n`;

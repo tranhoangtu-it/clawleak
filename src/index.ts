@@ -16,7 +16,12 @@ export {
   RECOMMENDED_GITIGNORE_ENTRIES,
   VALID_AGENT_SOURCES,
 } from "./discovery.js";
-export { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
+export {
+  filterDoctorChecks,
+  formatDoctorReport,
+  runDoctor,
+  shouldFailDoctor,
+} from "./doctor.js";
 export { isLikelyPlaceholder, maskSecret, secretFingerprint, shannonEntropy } from "./entropy.js";
 export { evaluateHookPayload, installGuards, uninstallGuards } from "./guard.js";
 export { scanGitHistory } from "./history.js";

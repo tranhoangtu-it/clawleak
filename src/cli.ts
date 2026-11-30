@@ -3,7 +3,7 @@ import path from "node:path";
 import { writeBaseline } from "./baseline.js";
 import { cleanFiles } from "./clean.js";
 import { parseAgentSources } from "./discovery.js";
-import { formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
+import { filterDoctorChecks, formatDoctorReport, runDoctor, shouldFailDoctor } from "./doctor.js";
 import { evaluateHookPayload, installGuards, uninstallGuards } from "./guard.js";
 import { scanGitHistory } from "./history.js";
 import { formatInitReport, initWorkspace } from "./init.js";
@@ -143,6 +143,7 @@ function helpText(): string {
     "      --no-baseline         Ignore .clawleak-baseline.json auto-loading during scan",
     "      --min-severity <lvl>  Filter findings >= critical|high|medium|low",
     "      --fail-on <lvl>       Exit 1 on severity >= lvl (or warning|error for doctor)",
+    "      --only-issues         Show only warning/error checks in 'doctor' output",
     "      --ignore-rule <id>    Ignore a specific rule ID (repeatable)",
     "      --format <fmt>        Output format: text|json|sarif|markdown|junit",
     "      --json                Output structured JSON report (secrets always masked)",
@@ -228,6 +229,7 @@ interface ParsedCli {
   ruleLimit?: number;
   ruleQuery?: string;
   onlyCustom: boolean;
+  onlyIssues: boolean;
   stats: boolean;
   json: boolean;
   sarif: boolean;
@@ -264,6 +266,7 @@ function parseArgs(argv: string[]): ParsedCli {
     repoOnly: false,
     staged: false,
     onlyCustom: false,
+    onlyIssues: false,
     stats: false,
     json: false,
     sarif: false,
@@ -400,6 +403,8 @@ function parseArgs(argv: string[]): ParsedCli {
       i++;
     } else if (arg === "--only-custom") {
       parsed.onlyCustom = true;
+    } else if (arg === "--only-issues") {
+      parsed.onlyIssues = true;
     } else if (arg === "--stats") {
       parsed.stats = true;
     } else if (arg === "--format") {
@@ -527,10 +532,11 @@ async function main(): Promise<void> {
   if (cli.command === "doctor") {
     const threshold = cli.failOnRaw ? parseDoctorThreshold(cli.failOnRaw, "--fail-on") : undefined;
     const report = runDoctor({ cwd: cli.cwd, homeDir: cli.homeDir });
+    const visibleReport = filterDoctorChecks(report, cli.onlyIssues);
     if (cli.json) {
-      writeOutput(`${JSON.stringify(report, null, 2)}\n`, cli.output);
+      writeOutput(`${JSON.stringify(visibleReport, null, 2)}\n`, cli.output);
     } else {
-      writeOutput(formatDoctorReport(report), cli.output);
+      writeOutput(formatDoctorReport(visibleReport), cli.output);
     }
     if (shouldFailDoctor(report, threshold)) {
       process.exitCode = 1;
