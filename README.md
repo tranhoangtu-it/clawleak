@@ -184,7 +184,7 @@ Use directly with [`pre-commit`](https://pre-commit.com/) (`.pre-commit-config.y
 ```yaml
 repos:
   - repo: https://github.com/tranhoangtu-it/clawleak
-    rev: v1.27.3
+    rev: v1.27.4
     hooks:
       - id: clawleak
       - id: clawleak-doctor

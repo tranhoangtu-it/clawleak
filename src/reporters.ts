@@ -189,6 +189,11 @@ export function formatMarkdownReport(report: ScanReport): string {
     `- **Hygiene Score:** \`${report.hygiene.score}/100\` (**Grade ${report.hygiene.grade}**)`,
     `- **Files Scanned:** \`${report.filesScanned}\` (Skipped: \`${report.filesSkipped}\`)`,
     `- **Findings:** \`${report.findings.length}\` (\`${report.countsBySeverity.critical}\` critical, \`${report.countsBySeverity.high}\` high, \`${report.countsBySeverity.medium}\` medium, \`${report.countsBySeverity.low}\` low)`,
+    ...(report.discoveredStores.length > 0
+      ? [
+          `- **Stores Audited:** ${report.discoveredStores.map((s) => `\`${s.source}\` (${s.count})`).join(", ")}`,
+        ]
+      : []),
     ...(report.baselineSuppressed && report.baselineSuppressed > 0
       ? [`- **Baseline Suppressed:** \`${report.baselineSuppressed}\``]
       : []),

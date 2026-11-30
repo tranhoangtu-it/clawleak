@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.27.3");
+    expect(ver.stdout.trim()).toBe("1.27.4");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -157,6 +157,7 @@ describe("clawleak compiled CLI E2E", () => {
     expect(mdRun.status).toBe(0);
     expect(mdRun.stdout).toContain("## clawleak Security Audit");
     expect(mdRun.stdout).toContain("`1` critical, `3` high, `0` medium, `0` low");
+    expect(mdRun.stdout).toContain("- **Stores Audited:**");
 
     const badgeRun = spawnSync(
       "node",
