@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 162 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(162);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(162);
+  it("exports 164 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(164);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(164);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(162);
-    expect(summary.providers).toBeGreaterThanOrEqual(99);
+    expect(summary.total).toBe(164);
+    expect(summary.providers).toBeGreaterThanOrEqual(101);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(162);
+    ).toBe(164);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(162);
+    ).toBe(164);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -958,5 +958,19 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     const sample = [`E2B_API_KEY=${e2bTok}`, `ZEP_API_KEY=${zepTok}`].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["e2b-api-key", "zep-api-key"]);
+  });
+
+  it("detects v1.28.3 Mem0 and Composio API tokens cleanly", () => {
+    const mem0Tok = ["m0", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sA4kQ1"].join("-");
+    const composioTok = "cmp9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8";
+    const lowEntropyMem0 = ["m0", "a".repeat(36)].join("-");
+    const sample = [
+      `MEM0_API_KEY=${mem0Tok}`,
+      `COMPOSIO_API_KEY="${composioTok}"`,
+      `MEM0_PLACEHOLDER=${lowEntropyMem0}`,
+      'COMPOSIO_API_KEY="placeholder_not_real_token_value"',
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["mem0-api-key", "composio-api-key"]);
   });
 });
