@@ -178,12 +178,14 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
 
     const md = formatMarkdownReport(report);
     expect(md).toContain("## clawleak Security Audit");
+    expect(md).toContain(`- **Scanned At:** \`${report.scannedAt}\``);
     expect(md).toContain("github-pat");
 
     const junitFail = formatJunitReport(report);
     expect(junitFail).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(junitFail).toContain('<testsuite name="clawleak.secret-hygiene"');
     expect(junitFail).toContain("<properties>");
+    expect(junitFail).toContain(`<property name="clawleak.version" value="${report.version}"/>`);
     expect(junitFail).toContain(`<property name="hygiene.score" value="${report.hygiene.score}"/>`);
     expect(junitFail).toContain(`<property name="files.scanned" value="${report.filesScanned}"/>`);
     expect(junitFail).toContain(

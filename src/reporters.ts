@@ -202,6 +202,7 @@ export function formatMarkdownReport(report: ScanReport): string {
     "## clawleak Security Audit",
     "",
     `- **Hygiene Score:** \`${report.hygiene.score}/100\` (**Grade ${report.hygiene.grade}**)`,
+    `- **Scanned At:** \`${escapeMd(report.scannedAt)}\``,
     `- **Files Scanned:** \`${report.filesScanned}\` (Skipped: \`${report.filesSkipped}\`)`,
     `- **Findings:** \`${report.findings.length}\` (\`${report.countsBySeverity.critical}\` critical, \`${report.countsBySeverity.high}\` high, \`${report.countsBySeverity.medium}\` medium, \`${report.countsBySeverity.low}\` low)`,
     ...(report.discoveredStores.length > 0
@@ -291,6 +292,7 @@ export function formatJunitReport(report: ScanReport): string {
     `<testsuites name="clawleak" tests="${cases.length}" failures="${failures}">`,
     `  <testsuite name="clawleak.secret-hygiene" tests="${cases.length}" failures="${failures}" timestamp="${escapeXml(report.scannedAt)}">`,
     "    <properties>",
+    `      <property name="clawleak.version" value="${escapeXml(report.version)}"/>`,
     `      <property name="hygiene.score" value="${report.hygiene.score}"/>`,
     `      <property name="hygiene.grade" value="${escapeXml(report.hygiene.grade)}"/>`,
     `      <property name="files.scanned" value="${report.filesScanned}"/>`,
