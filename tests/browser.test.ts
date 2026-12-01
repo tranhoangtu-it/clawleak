@@ -20,7 +20,7 @@ describe("browser-safe scanner & lossless redactor", () => {
     const core = fs.readFileSync(path.resolve(process.cwd(), "src", "core.ts"), "utf-8");
     expect(src).not.toMatch(/from\s+["']node:/);
     expect(core).not.toMatch(/from\s+["']node:/);
-    expect(BROWSER_TOOL_VERSION).toBe("1.27.13");
+    expect(BROWSER_TOOL_VERSION).toBe("1.27.14");
   });
 
   it("scans and losslessly redacts .cursor/mcp.json without exposing raw tokens", () => {
