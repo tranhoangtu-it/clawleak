@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 160 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(160);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(160);
+  it("exports 162 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(162);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(162);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(160);
-    expect(summary.providers).toBeGreaterThanOrEqual(97);
+    expect(summary.total).toBe(162);
+    expect(summary.providers).toBeGreaterThanOrEqual(99);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(160);
+    ).toBe(162);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(160);
+    ).toBe(162);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -950,5 +950,13 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       excludeIds: ["slack-token", "SLACK-WEBHOOK"],
     });
     expect(slackFiltered.map((r) => r.id)).toEqual(["slack-app-level-token"]);
+  });
+
+  it("detects v1.28.2 E2B Sandbox and Zep Memory API tokens cleanly", () => {
+    const e2bTok = ["e2b", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8"].join("_");
+    const zepTok = ["z", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sA4k"].join("_");
+    const sample = [`E2B_API_KEY=${e2bTok}`, `ZEP_API_KEY=${zepTok}`].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["e2b-api-key", "zep-api-key"]);
   });
 });
