@@ -417,4 +417,32 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     expect(junitDefault).toContain('<property name="baseline.suppressed" value="0"/>');
     expect(junitDefault).toContain('<property name="stores.count" value="0"/>');
   });
+
+  it("includes hygiene telemetry in SARIF run properties", () => {
+    const { cwd, homeDir } = makeSandbox();
+    fs.writeFileSync(path.join(cwd, ".env"), `GH=${SYNTH_GH}\n`);
+    const baseReport = scanWorkspace({ cwd, homeDir, repoOnly: true });
+    const sarif = JSON.parse(
+      formatSarifReport({
+        ...baseReport,
+        baselineSuppressed: 2,
+      }),
+    ) as {
+      runs: Array<{
+        properties: {
+          hygieneScore: number;
+          hygieneGrade: string;
+          filesScanned: number;
+          filesSkipped: number;
+          baselineSuppressed: number;
+        };
+      }>;
+    };
+    const props = sarif.runs[0]?.properties;
+    expect(props?.hygieneScore).toBe(baseReport.hygiene.score);
+    expect(props?.hygieneGrade).toBe(baseReport.hygiene.grade);
+    expect(props?.filesScanned).toBe(baseReport.filesScanned);
+    expect(props?.filesSkipped).toBe(baseReport.filesSkipped);
+    expect(props?.baselineSuppressed).toBe(2);
+  });
 });

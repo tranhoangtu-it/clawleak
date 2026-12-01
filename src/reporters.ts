@@ -153,6 +153,13 @@ export function formatSarifReport(report: ScanReport, extraRules: SecretRule[] =
             })),
           },
         },
+        properties: {
+          hygieneScore: report.hygiene.score,
+          hygieneGrade: report.hygiene.grade,
+          filesScanned: report.filesScanned,
+          filesSkipped: report.filesSkipped,
+          baselineSuppressed: report.baselineSuppressed ?? 0,
+        },
         results: report.findings.map((f) => ({
           ruleId: f.id,
           level: SARIF_LEVEL[f.severity],
