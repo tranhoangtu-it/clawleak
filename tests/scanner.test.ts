@@ -391,4 +391,30 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     expect(filteredHist.findings).toHaveLength(1);
     expect(filteredHist.findings[0]?.source).toBe("dotenv");
   });
+
+  it("includes testsuite timestamp, baseline.suppressed, and stores.count properties in JUnit XML", () => {
+    const { cwd, homeDir } = makeSandbox();
+    fs.writeFileSync(path.join(cwd, ".env"), `GH=${SYNTH_GH}\n`);
+    const baseReport = scanWorkspace({ cwd, homeDir, repoOnly: true });
+    const junit = formatJunitReport({
+      ...baseReport,
+      scannedAt: '2026-12-01T00:00:00Z"test',
+      baselineSuppressed: 3,
+      discoveredStores: [
+        { source: "dotenv", count: 1 },
+        { source: "cursor", count: 2 },
+      ],
+    });
+    expect(junit).toContain('timestamp="2026-12-01T00:00:00Z&quot;test"');
+    expect(junit).toContain('<property name="baseline.suppressed" value="3"/>');
+    expect(junit).toContain('<property name="stores.count" value="2"/>');
+
+    const junitDefault = formatJunitReport({
+      ...baseReport,
+      baselineSuppressed: undefined,
+      discoveredStores: [],
+    });
+    expect(junitDefault).toContain('<property name="baseline.suppressed" value="0"/>');
+    expect(junitDefault).toContain('<property name="stores.count" value="0"/>');
+  });
 });
