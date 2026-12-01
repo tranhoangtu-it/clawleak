@@ -23,7 +23,7 @@ import {
   type Severity,
 } from "./types.js";
 
-export const TOOL_VERSION = "1.27.10";
+export const TOOL_VERSION = "1.27.11";
 export { collectLineMatches, type RawMatch };
 
 interface IgnoreConfig {

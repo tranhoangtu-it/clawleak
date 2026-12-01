@@ -159,6 +159,10 @@ export function formatSarifReport(report: ScanReport, extraRules: SecretRule[] =
           filesScanned: report.filesScanned,
           filesSkipped: report.filesSkipped,
           baselineSuppressed: report.baselineSuppressed ?? 0,
+          storesCount: report.discoveredStores.length,
+          gitIssuesCount: report.gitIssues.length,
+          scannedAt: report.scannedAt,
+          countsBySeverity: report.countsBySeverity,
         },
         results: report.findings.map((f) => ({
           ruleId: f.id,

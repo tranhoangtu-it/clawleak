@@ -435,6 +435,10 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
           filesScanned: number;
           filesSkipped: number;
           baselineSuppressed: number;
+          storesCount: number;
+          gitIssuesCount: number;
+          scannedAt: string;
+          countsBySeverity: Record<string, number>;
         };
       }>;
     };
@@ -444,5 +448,9 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     expect(props?.filesScanned).toBe(baseReport.filesScanned);
     expect(props?.filesSkipped).toBe(baseReport.filesSkipped);
     expect(props?.baselineSuppressed).toBe(2);
+    expect(props?.storesCount).toBe(baseReport.discoveredStores.length);
+    expect(props?.gitIssuesCount).toBe(baseReport.gitIssues.length);
+    expect(props?.scannedAt).toBe(baseReport.scannedAt);
+    expect(props?.countsBySeverity).toEqual(baseReport.countsBySeverity);
   });
 });
