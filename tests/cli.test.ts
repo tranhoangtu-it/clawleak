@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.27.14");
+    expect(ver.stdout.trim()).toBe("1.28.0");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -639,5 +639,60 @@ describe("clawleak compiled CLI E2E", () => {
     );
     expect(badExclSource.status).toBe(2);
     expect(badExclSource.stderr).toContain("Invalid --exclude-source");
+  });
+
+  it("shows subtle GitHub star tip only in interactive text mode when not disabled", () => {
+    const { cwd, homeDir } = makeSandbox();
+    fs.writeFileSync(path.join(cwd, ".env"), `API_KEY=${SYNTH_GH}\n`);
+
+    const baseEnv = { ...process.env, CI: "", CLAWLEAK_NO_TIP: "", CLAWLEAK_FORCE_TIP: "1" };
+
+    const scanText = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--repo-only"],
+      { encoding: "utf-8", env: baseEnv },
+    );
+    expect(scanText.status).toBe(0);
+    expect(scanText.stdout).toContain(
+      "Found clawleak useful? Star on GitHub: https://github.com/tranhoangtu-it/clawleak",
+    );
+
+    const scanDisabled = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--repo-only"],
+      { encoding: "utf-8", env: { ...baseEnv, CLAWLEAK_NO_TIP: "1" } },
+    );
+    expect(scanDisabled.stdout).not.toContain("Star on GitHub");
+
+    const scanCi = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--repo-only"],
+      { encoding: "utf-8", env: { ...baseEnv, CI: "true" } },
+    );
+    expect(scanCi.stdout).not.toContain("Star on GitHub");
+
+    const scanJson = spawnSync(
+      "node",
+      [CLI_PATH, "scan", "--cwd", cwd, "--home", homeDir, "--repo-only", "--json"],
+      { encoding: "utf-8", env: baseEnv },
+    );
+    expect(() => JSON.parse(scanJson.stdout)).not.toThrow();
+    expect(scanJson.stdout).not.toContain("Star on GitHub");
+
+    const cleanText = spawnSync(
+      "node",
+      [CLI_PATH, "clean", "--cwd", cwd, "--home", homeDir, "--repo-only"],
+      { encoding: "utf-8", env: baseEnv },
+    );
+    expect(cleanText.status).toBe(0);
+    expect(cleanText.stdout).toContain("Star on GitHub");
+
+    const cleanJson = spawnSync(
+      "node",
+      [CLI_PATH, "clean", "--cwd", cwd, "--home", homeDir, "--repo-only", "--json"],
+      { encoding: "utf-8", env: baseEnv },
+    );
+    expect(() => JSON.parse(cleanJson.stdout)).not.toThrow();
+    expect(cleanJson.stdout).not.toContain("Star on GitHub");
   });
 });

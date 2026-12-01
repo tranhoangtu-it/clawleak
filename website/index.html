@@ -13,13 +13,17 @@
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="clawleak — Live Offline AI Agent Secret Scanner" />
+  <meta name="twitter:description" content="160 built-in detectors for Claude Code, Cursor, Codex, Gemini CLI &amp; MCP configs. Zero uploads, zero runtime dependencies." />
   <meta name="twitter:image" content="https://tranhoangtu-it.github.io/clawleak/social-preview.png" />
+  <link rel="canonical" href="https://tranhoangtu-it.github.io/clawleak/" />
   <link rel="stylesheet" href="styles.css" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "clawleak",
+    "softwareVersion": "1.28.0",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Windows, macOS, Linux",
     "url": "https://tranhoangtu-it.github.io/clawleak/",
@@ -106,7 +110,7 @@
           <div class="stat"><span class="stat-num" id="statTotal">0</span><span>Findings</span></div>
           <div class="stat sev-critical"><span class="stat-num" id="statCritical">0</span><span>Critical</span></div>
           <div class="stat sev-high"><span class="stat-num" id="statHigh">0</span><span>High</span></div>
-          <div class="stat"><span class="stat-num" id="statRules">90</span><span>Rules</span></div>
+          <div class="stat"><span class="stat-num" id="statRules">160</span><span>Rules</span></div>
         </div>
         <div id="findingsContainer" class="findings-list"></div>
         <div class="redacted-wrap" id="redactedWrap" hidden>
@@ -115,6 +119,13 @@
             <button type="button" class="btn btn-sm" id="copyRedactedBtn">Copy Clean Output</button>
           </div>
           <pre id="redactedOutput" class="redacted-pre"></pre>
+        </div>
+        <div class="star-cta" id="starCta" hidden>
+          <span id="starCtaText">Found clawleak useful? Support 0-dep offline security:</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm" id="copyBadgeBtn">Copy README Security Badge</button>
+            <a class="btn btn-star btn-sm" href="https://github.com/tranhoangtu-it/clawleak" target="_blank" rel="noopener">&#9733; Star on GitHub</a>
+          </div>
         </div>
       </div>
     </section>
@@ -177,7 +188,9 @@
   <footer class="footer">
     <div class="container footer-inner">
       <span>MIT License &copy; 2026 <a href="https://github.com/tranhoangtu-it" target="_blank" rel="noopener">Tran Hoang Tu</a></span>
-      <span>Part of the open-source AI agent toolchain:
+      <span>Part of the open-source AI &amp; clinical security toolchain:
+        <a href="https://tranhoangtu-it.github.io/phiguard/" target="_blank" rel="noopener">phiguard</a> &middot;
+        <a href="https://tranhoangtu-it.github.io/dicomguard/" target="_blank" rel="noopener">dicomguard</a> &middot;
         <a href="https://tranhoangtu-it.github.io/twokey/" target="_blank" rel="noopener">twokey</a> &middot;
         <a href="https://tranhoangtu-it.github.io/kvguard/" target="_blank" rel="noopener">kvguard</a> &middot;
         <a href="https://tranhoangtu-it.github.io/agentlens/" target="_blank" rel="noopener">agentlens</a> &middot;

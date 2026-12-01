@@ -548,6 +548,27 @@ function parseArgs(argv: string[]): ParsedCli {
   return parsed;
 }
 
+const GITHUB_REPO_URL = "https://github.com/tranhoangtu-it/clawleak";
+
+function isTruthyEnv(val: string | undefined): boolean {
+  if (!val) return false;
+  const norm = val.trim().toLowerCase();
+  return norm !== "" && norm !== "0" && norm !== "false";
+}
+
+function shouldShowStarTip(cli: ParsedCli): boolean {
+  if (cli.output) return false;
+  if (isTruthyEnv(process.env.CI) || isTruthyEnv(process.env.CLAWLEAK_NO_TIP)) {
+    return false;
+  }
+  return Boolean(process.stdout.isTTY || isTruthyEnv(process.env.CLAWLEAK_FORCE_TIP));
+}
+
+function formatStarTip(useColor: boolean): string {
+  const text = `Found clawleak useful? Star on GitHub: ${GITHUB_REPO_URL}`;
+  return useColor ? `\n\x1b[2m${text}\x1b[0m\n` : `\n${text}\n`;
+}
+
 function renderAndFinishScanReport(
   report: ScanReport,
   cli: ParsedCli,
@@ -572,7 +593,8 @@ function renderAndFinishScanReport(
     writeOutput(formatJunitReport(report), cli.output);
   } else {
     const useColor = !cli.noColor && Boolean(process.stdout.isTTY) && !cli.output;
-    writeOutput(formatTextReport(report, useColor), cli.output);
+    const tip = shouldShowStarTip(cli) ? formatStarTip(useColor) : "";
+    writeOutput(`${formatTextReport(report, useColor)}${tip}`, cli.output);
   }
 
   if (failOn) {
@@ -756,7 +778,9 @@ async function main(): Promise<void> {
             `  ${r.written ? "SCRUBBED" : "WOULD SCRUB"} [${r.format}] ${r.file} (${r.findingsRedacted} match${r.findingsRedacted === 1 ? "" : "es"}, validJSON=${r.validJsonAfter})`,
         ),
       ];
-      writeOutput(`${lines.join("\n")}\n`, cli.output);
+      const useColor = !cli.noColor && Boolean(process.stdout.isTTY) && !cli.output;
+      const tip = shouldShowStarTip(cli) ? formatStarTip(useColor) : "";
+      writeOutput(`${lines.join("\n")}\n${tip}`, cli.output);
     }
     if (cli.check && report.totalRedactions > 0) {
       process.exitCode = 1;
@@ -820,7 +844,9 @@ async function main(): Promise<void> {
         `  git pre-commit hook : ${res.installedGitHook ? res.gitHookPath : "skipped"}`,
         `  Claude PreToolUse   : ${res.installedClaudeHook ? res.claudeSettingsPath : "skipped"}`,
       ];
-      writeOutput(`${lines.join("\n")}\n`, cli.output);
+      const useColor = !cli.noColor && Boolean(process.stdout.isTTY) && !cli.output;
+      const tip = shouldShowStarTip(cli) ? formatStarTip(useColor) : "";
+      writeOutput(`${lines.join("\n")}\n${tip}`, cli.output);
     }
     return;
   }

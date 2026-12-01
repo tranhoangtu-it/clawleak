@@ -1,0 +1,23 @@
+# clawleak — Offline AI Agent Secret Scanner & Lossless JSON/JSONL Redactor
+
+> Find, redact, and block plaintext secrets leaked into Claude Code, Cursor, Codex, Gemini CLI, Cline, Continue, Zed, Aider & MCP local files — 0 runtime dependencies, 100% offline.
+
+- Repository: https://github.com/tranhoangtu-it/clawleak
+- Live Browser Playground (100% client-side, 0 uploads): https://tranhoangtu-it.github.io/clawleak/
+- npm Package: https://www.npmjs.com/package/clawleak
+- Quickstart CLI: `npx clawleak`
+- License: MIT (Tran Hoang Tu <tranhoangtu.it@gmail.com>)
+
+## Core Capabilities
+
+- **160 Built-in Secret Detectors + Custom Rules (`.clawleak.rules.json`)**: Covers AI/LLM providers (Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter), Cloud/DB (AWS, Cloudflare, Supabase, Neon, PlanetScale, Postgres/Mongo URIs), VCS/CI (GitHub, GitLab, npm, PyPI), SaaS (Stripe, Slack, Linear), Claude `Bash(...)` permission rules, and MCP `env` blocks.
+- **Lossless JSON & JSONL AST Redaction (`clawleak clean --write`)**: Replaces matched secrets inside strings with `[REDACTED:<PROVIDER>]` and verifies `JSON.parse` integrity with `.clawleak.bak` atomic backups.
+- **Preventative Guard Hooks (`clawleak guard install`)**: Installs Claude Code `PreToolUse` hook (exit code 2 blocking inline credentials and `.env`/`~/.aws/credentials` reads), Git `pre-commit` hook, and `.gitignore` hardening.
+- **CI / Code Scanning Outputs**: JSON, SARIF 2.1.0, GitHub-Flavored Markdown, JUnit XML, Shields.io hygiene badge, baseline suppression (`.clawleak-baseline.json`), git diff (`--diff origin/main`), and git history (`clawleak history`).
+
+## Related Guardrails by Tran Hoang Tu
+
+- `phiguard` (Clinical PHI / HIPAA / HL7 FHIR / VN QĐ 4750 / JP APPI Guardrail): https://github.com/tranhoangtu-it/phiguard
+- `dicomguard` (Binary DICOM Part 10 & NEMA PS3.15 De-identifier): https://github.com/tranhoangtu-it/dicomguard
+- `twokey` (Human-in-the-loop approval proxy for destructive cloud API calls): https://github.com/tranhoangtu-it/twokey
+- `kvguard` (Prompt/KV cache prefix-miss detector & auto-healer): https://github.com/tranhoangtu-it/kvguard

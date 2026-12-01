@@ -186,6 +186,21 @@ textarea#inputEditor {
   color: #a7f3d0;
 }
 
+.star-cta {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: #d1fae5;
+}
+
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
 th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }

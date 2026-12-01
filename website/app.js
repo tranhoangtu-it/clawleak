@@ -86,6 +86,13 @@ const redactedOutput = document.getElementById("redactedOutput");
 const redactedStatus = document.getElementById("redactedStatus");
 const modeBadge = document.getElementById("modeBadge");
 const downloadBtn = document.getElementById("downloadBtn");
+const starCta = document.getElementById("starCta");
+const starCtaText = document.getElementById("starCtaText");
+
+function showStarCta(message) {
+  starCtaText.textContent = message;
+  starCta.hidden = false;
+}
 
 function runScan() {
   const result = scanBrowserText(editor.value, activeLabel);
@@ -137,6 +144,11 @@ function runScrub() {
   const check = res.validJsonAfter ? "validated" : "plaintext";
   redactedStatus.textContent = `Scrubbed ${res.redactedCount} secret(s) via ${res.mode.toUpperCase()} AST (${check})`;
   downloadBtn.disabled = res.redactedCount === 0;
+  if (res.redactedCount > 0) {
+    showStarCta(`Scrubbed ${res.redactedCount} secret(s) offline — help others discover clawleak:`);
+  } else {
+    showStarCta("Found clawleak useful? Support 0-dep offline security:");
+  }
 }
 
 function selectPreset(key) {
@@ -183,7 +195,21 @@ document.getElementById("copyRedactedBtn").addEventListener("click", async () =>
   setTimeout(() => { btn.textContent = "Copy Clean Output"; }, 1200);
 });
 
-document.getElementById("scanBtn").addEventListener("click", runScan);
+const README_BADGE_MD =
+  "[![Protected by clawleak](https://img.shields.io/badge/secrets-protected_by_clawleak-10B981)](https://github.com/tranhoangtu-it/clawleak)";
+const copyBadgeBtn = document.getElementById("copyBadgeBtn");
+if (copyBadgeBtn) {
+  copyBadgeBtn.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(README_BADGE_MD);
+    copyBadgeBtn.textContent = "Badge Markdown Copied!";
+    setTimeout(() => { copyBadgeBtn.textContent = "Copy README Security Badge"; }, 1400);
+  });
+}
+
+document.getElementById("scanBtn").addEventListener("click", () => {
+  runScan();
+  showStarCta("Found clawleak useful? Support 0-dep offline security:");
+});
 document.getElementById("scrubBtn").addEventListener("click", runScrub);
 
 downloadBtn.addEventListener("click", () => {
@@ -209,6 +235,7 @@ function loadFile(file) {
     editor.value = String(reader.result || "");
     redactedWrap.hidden = true;
     runScan();
+    showStarCta("Audited locally with zero uploads — support clawleak on GitHub:");
   };
   reader.readAsText(file);
 }

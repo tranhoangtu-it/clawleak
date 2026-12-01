@@ -184,10 +184,20 @@ Use directly with [`pre-commit`](https://pre-commit.com/) (`.pre-commit-config.y
 ```yaml
 repos:
   - repo: https://github.com/tranhoangtu-it/clawleak
-    rev: v1.27.14
+    rev: v1.28.0
     hooks:
       - id: clawleak
       - id: clawleak-doctor
+```
+
+---
+
+## Add the `Protected by clawleak` Badge
+
+Show contributors and auditors that your repo scans AI agent files and PR diffs offline:
+
+```markdown
+[![Protected by clawleak](https://img.shields.io/badge/secrets-protected_by_clawleak-10B981)](https://github.com/tranhoangtu-it/clawleak)
 ```
 
 ---
@@ -251,15 +261,17 @@ const hookCheck = evaluateHookPayload(JSON.stringify({ tool_name: "Bash", tool_i
 
 ---
 
-## Related AI Agent Security & Ops Suite
+## Related Zero-Dependency Guardrails & AI Ops Suite
 
-Part of the open-source AI agent infrastructure toolchain by [@tranhoangtu-it](https://github.com/tranhoangtu-it):
+Part of the open-source AI agent & healthcare security toolchain by [@tranhoangtu-it](https://github.com/tranhoangtu-it):
 
+- **[`phiguard`](https://github.com/tranhoangtu-it/phiguard)** — Zero-dependency offline PHI de-identification, HIPAA / VN QĐ 4750 / JP APPI guardrails & MCP server for HL7 FHIR and clinical notes ([Live Playground](https://tranhoangtu-it.github.io/phiguard/)).
+- **[`dicomguard`](https://github.com/tranhoangtu-it/dicomguard)** — Zero-dependency binary DICOM Part 10 inspector, NEMA PS3.15 de-identifier, burned-in PHI risk detector & MCP server ([Live Playground](https://tranhoangtu-it.github.io/dicomguard/)).
 - **[`twokey`](https://github.com/tranhoangtu-it/twokey)** — Two-person human approval proxy for destructive cloud API calls.
 - **[`kvguard`](https://github.com/tranhoangtu-it/kvguard)** — Local proxy, CI gate & TUI that catches 1-token prompt/KV cache misses.
 - **[`agentlens`](https://github.com/tranhoangtu-it/agentlens)** — Self-hosted observability, trace replay & prompt evals for AI agents.
 - **[`mcpman`](https://github.com/tranhoangtu-it/mcpman)** — Universal package manager for MCP servers across AI coding clients.
-- **[`mcphub`](https://github.com/tranhoangtu-it/mcphub)** — Curated registry & portability CLI for 40+ MCP servers.
+- **[`mcphub`](https://github.com/tranhoangtu-it/mcphub)** — Curated registry & portability CLI for 45+ MCP servers.
 
 ---
 
