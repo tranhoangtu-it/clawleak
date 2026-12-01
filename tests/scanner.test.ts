@@ -186,6 +186,13 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     expect(junitFail).toContain("<properties>");
     expect(junitFail).toContain(`<property name="hygiene.score" value="${report.hygiene.score}"/>`);
     expect(junitFail).toContain(`<property name="files.scanned" value="${report.filesScanned}"/>`);
+    expect(junitFail).toContain(
+      `<property name="findings.total" value="${report.findings.length}"/>`,
+    );
+    expect(junitFail).toContain(
+      `<property name="findings.high" value="${report.countsBySeverity.high}"/>`,
+    );
+    expect(junitFail).toContain(`<property name="git.issues" value="${report.gitIssues.length}"/>`);
     expect(junitFail).toContain("github-pat");
     expect(junitFail).not.toContain(SYNTH_GH);
 
