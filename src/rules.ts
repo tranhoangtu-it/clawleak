@@ -2079,4 +2079,31 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.3,
     redactionTag: "FRIENDLI_TOKEN",
   },
+  {
+    id: "siliconflow-api-key",
+    name: "SiliconFlow API Key",
+    provider: "SiliconFlow",
+    severity: "high",
+    category: "ai-llm",
+    description: "SiliconFlow inference API key paired with SILICONFLOW_API_KEY.",
+    pattern:
+      /(?:siliconflow|SILICONFLOW)[A-Za-z0-9_.-]{0,24}["'\s:=]+(sk-[A-Za-z0-9]{48,64})(?=[^A-Za-z0-9]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.8,
+    redactionTag: "SILICONFLOW_API_KEY",
+  },
+  {
+    id: "lepton-api-token",
+    name: "Lepton AI API Token",
+    provider: "Lepton AI",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Lepton AI workspace/inference token (lep_*) or token paired with LEPTON_API_TOKEN.",
+    pattern:
+      /(?:LEPTON_(?:API_TOKEN|WORKSPACE_TOKEN)["'\s:=]+|\b(?=lep_[A-Za-z0-9_-]{28,64}))([A-Za-z0-9_-]{24,64})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.6,
+    redactionTag: "LEPTON_API_TOKEN",
+  },
 ];

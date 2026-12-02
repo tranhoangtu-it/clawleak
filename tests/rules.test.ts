@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 174 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(174);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(174);
+  it("exports 176 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(176);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(176);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(174);
-    expect(summary.providers).toBeGreaterThanOrEqual(105);
+    expect(summary.total).toBe(176);
+    expect(summary.providers).toBeGreaterThanOrEqual(107);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(174);
+    ).toBe(176);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(174);
+    ).toBe(176);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1050,5 +1050,22 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["nebius-api-key", "friendli-token", "friendli-token"]);
+  });
+
+  it("detects v1.28.9 SiliconFlow API keys and Lepton AI tokens cleanly without colliding", () => {
+    const siliconflowKey = ["sk", "9kX2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2sA4eU9jM1nB5pQ7rT3"].join("-");
+    const leptonPat = ["lep", "8kX2mP4qR7vL1nW5tY3bZ6cF0hJ9sA4dG"].join("_");
+    const leptonEnv = ["workspace", "9mN3pQ6sT2wZ5bK8dF1gH4jL7rV0xC2"].join("_");
+    const lowEntropySf = ["sk", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"].join("-");
+    const lowEntropyLep = "your_lepton_token_here";
+    const sample = [
+      `SILICONFLOW_API_KEY=${siliconflowKey}`,
+      `LEPTON_TOKEN="${leptonPat}"`,
+      `LEPTON_API_TOKEN="${leptonEnv}"`,
+      `SILICONFLOW_API_KEY=${lowEntropySf}`,
+      `LEPTON_API_TOKEN=${lowEntropyLep}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["siliconflow-api-key", "lepton-api-token", "lepton-api-token"]);
   });
 });
