@@ -2189,4 +2189,32 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.5,
     redactionTag: "OPENPIPE_API_KEY",
   },
+  {
+    id: "featherless-api-key",
+    name: "Featherless AI API Key",
+    provider: "Featherless AI",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Featherless AI open-weight inference API key (rc_*) or token paired with FEATHERLESS_API_KEY.",
+    pattern:
+      /(?:FEATHERLESS_API_KEY["'\s:=]+|\b(?=rc_[a-fA-F0-9]{40,64}))([A-Za-z0-9_-]{24,72})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "FEATHERLESS_API_KEY",
+  },
+  {
+    id: "kluster-api-key",
+    name: "Kluster AI API Key",
+    provider: "Kluster AI",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Kluster AI distributed inference API key (kl_*) or token paired with KLUSTER_API_KEY.",
+    pattern:
+      /(?:KLUSTER_API_KEY["'\s:=]+|\b(?=kl_[A-Za-z0-9_-]{28,64}))([A-Za-z0-9_-]{24,64})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "KLUSTER_API_KEY",
+  },
 ];

@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 182 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(182);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(182);
+  it("exports 184 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(184);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(184);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(182);
-    expect(summary.providers).toBeGreaterThanOrEqual(113);
+    expect(summary.total).toBe(184);
+    expect(summary.providers).toBeGreaterThanOrEqual(115);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(182);
+    ).toBe(184);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(182);
+    ).toBe(184);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1138,6 +1138,30 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "upstage-api-key",
       "openpipe-api-key",
       "openpipe-api-key",
+    ]);
+  });
+
+  it("detects v1.28.13 Featherless AI and Kluster AI API keys cleanly without colliding", () => {
+    const flPat = ["rc", "7a9b3c5d2e4f8a1b6c0d9e2f4a7b5c8d3e6f1a2b4c"].join("_");
+    const flEnv = ["featherless", "8mP3qR6sT2wZ5bK9dF1gH4jL7nV0xC"].join("_");
+    const klPat = ["kl", "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"].join("_");
+    const klEnv = ["kluster", "4mN7pQ2sT5wZ8bK1dF3gH6jL9rV0xC"].join("_");
+    const lowEntropyFl = "rc_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const lowEntropyKl = "your_kluster_api_key_here";
+    const sample = [
+      `INFERENCE_KEY="${flPat}"`,
+      `FEATHERLESS_API_KEY=${flEnv}`,
+      `DISTRIBUTED_KEY="${klPat}"`,
+      `KLUSTER_API_KEY="${klEnv}"`,
+      `FEATHERLESS_API_KEY=${lowEntropyFl}`,
+      `KLUSTER_API_KEY=${lowEntropyKl}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "featherless-api-key",
+      "featherless-api-key",
+      "kluster-api-key",
+      "kluster-api-key",
     ]);
   });
 });
