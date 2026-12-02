@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 170 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(170);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(170);
+  it("exports 172 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(172);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(172);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(170);
+    expect(summary.total).toBe(172);
     expect(summary.providers).toBeGreaterThanOrEqual(105);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(170);
+    ).toBe(172);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(170);
+    ).toBe(172);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1018,5 +1018,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["modal-token-secret", "novita-api-key"]);
+  });
+
+  it("detects v1.28.7 SambaNova and Hyperbolic AI API tokens cleanly", () => {
+    const sambaTok = ["sn", "8kX2mP4qR7vL1nW5tY3bZ6cF0hJ9"].join("-");
+    const hyperbolicTok = ["hy", "9mN3pQ6sT2wZ5bK8dF1gH4jL7rV0xC2.test99"].join("_");
+    const lowEntropySamba = "aaaaaaaaaaaaaaaaaaaaaaaa";
+    const lowEntropyHyper = "placeholder_not_a_real_hyperbolic_key";
+    const sample = [
+      `SAMBANOVA_API_KEY=${sambaTok}`,
+      `HYPERBOLIC_API_KEY="${hyperbolicTok}"`,
+      `SAMBANOVA_API_KEY=${lowEntropySamba}`,
+      `HYPERBOLIC_API_KEY=${lowEntropyHyper}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["sambanova-api-key", "hyperbolic-api-key"]);
   });
 });
