@@ -2217,4 +2217,32 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.5,
     redactionTag: "KLUSTER_API_KEY",
   },
+  {
+    id: "nvidia-nim-api-key",
+    name: "NVIDIA NIM API Key",
+    provider: "NVIDIA NIM",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "NVIDIA NIM & Build API key (nvapi-*) or token paired with NVIDIA_API_KEY / NVIDIA_NIM_API_KEY.",
+    pattern:
+      /(?:NVIDIA(?:_NIM)?_API_KEY["'\s:=]+|\b(?=nvapi-[A-Za-z0-9_-]{32,80}))([A-Za-z0-9_-]{24,88})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "NVIDIA_NIM_API_KEY",
+  },
+  {
+    id: "requesty-api-key",
+    name: "Requesty API Key",
+    provider: "Requesty",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Requesty unified LLM router API key (rqsty-*) or token paired with REQUESTY_API_KEY.",
+    pattern:
+      /(?:REQUESTY_API_KEY["'\s:=]+|\b(?=rqsty-[A-Za-z0-9_-]{28,64}))([A-Za-z0-9_-]{24,72})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "REQUESTY_API_KEY",
+  },
 ];

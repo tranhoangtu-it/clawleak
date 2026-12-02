@@ -1,6 +1,6 @@
 {
   "name": "clawleak",
-  "version": "1.28.13",
+  "version": "1.28.14",
   "description": "Find, redact, and block plaintext secrets leaked into Claude Code, Cursor, Codex, Gemini CLI, Aider & MCP local files.",
   "type": "module",
   "license": "MIT",

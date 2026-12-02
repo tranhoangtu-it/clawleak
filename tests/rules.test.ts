@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 184 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(184);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(184);
+  it("exports 186 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(186);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(186);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(184);
-    expect(summary.providers).toBeGreaterThanOrEqual(115);
+    expect(summary.total).toBe(186);
+    expect(summary.providers).toBeGreaterThanOrEqual(117);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(184);
+    ).toBe(186);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(184);
+    ).toBe(186);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1162,6 +1162,30 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "featherless-api-key",
       "kluster-api-key",
       "kluster-api-key",
+    ]);
+  });
+
+  it("detects v1.28.14 NVIDIA NIM and Requesty API keys cleanly without colliding", () => {
+    const nvPat = ["nvapi", "7a9b3c5d2e4f8a1b6c0d9e2f4a7b5c8d3e6f1a2b4c"].join("-");
+    const nvEnv = ["nvidia", "8mP3qR6sT2wZ5bK9dF1gH4jL7nV0xC"].join("_");
+    const rqPat = ["rqsty", "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"].join("-");
+    const rqEnv = ["requesty", "4mN7pQ2sT5wZ8bK1dF3gH6jL9rV0xC"].join("_");
+    const lowEntropyNv = "nvapi-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const lowEntropyRq = "your_requesty_api_key_here";
+    const sample = [
+      `NIM_KEY="${nvPat}"`,
+      `NVIDIA_API_KEY=${nvEnv}`,
+      `ROUTER_KEY="${rqPat}"`,
+      `REQUESTY_API_KEY="${rqEnv}"`,
+      `NVIDIA_NIM_API_KEY=${lowEntropyNv}`,
+      `REQUESTY_API_KEY=${lowEntropyRq}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "nvidia-nim-api-key",
+      "nvidia-nim-api-key",
+      "requesty-api-key",
+      "requesty-api-key",
     ]);
   });
 });

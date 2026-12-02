@@ -68,10 +68,10 @@ Standard secret scanners focus on git blobs and raw text regexes. They do **not*
 ## Key Features
 
 - **Zero Runtime Dependencies & 100% Offline** — zero network requests, single compact Node bundle, secrets strictly masked (`sk-ant****9a2f`) in every report.
-- **184 Built-In Detectors + Custom Team Rules** — covers AI/LLM providers, Cloud & Databases, VCS & CI/CD, SaaS/Payments, MCP `env` blocks, `Bash(...)` permission rules, `PGPASSWORD=`/`curl -u`, PEM keys & JWTs; extensible via `.clawleak.rules.json` / `--rules` and filterable via `clawleak rules` (plus `--source` / `--exclude-source` across `scan`, `history`, `clean`, and `badge`).
+- **186 Built-In Detectors + Custom Team Rules** — covers AI/LLM providers, Cloud & Databases, VCS & CI/CD, SaaS/Payments, MCP `env` blocks, `Bash(...)` permission rules, `PGPASSWORD=`/`curl -u`, PEM keys & JWTs; extensible via `.clawleak.rules.json` / `--rules` and filterable via `clawleak rules` (plus `--source` / `--exclude-source` across `scan`, `history`, `clean`, and `badge`).
 
 <details>
-<summary>View all 184 built-in detector categories & providers</summary>
+<summary>View all 186 built-in detector categories & providers</summary>
 
 - **AI & LLM Platforms:** Anthropic, OpenAI, Gemini, Hugging Face, Groq, OpenRouter, Perplexity, Replicate, xAI, Fireworks AI, Tavily, Cohere, Mistral AI, Deepgram, ElevenLabs, Voyage AI, Cerebras, Cartesia, Scrapfly, Helicone, Langfuse, LangSmith, Weights & Biases, Firecrawl, Browserbase, Apify, Jina AI, RunPod, E2B, Zep, Mem0, Composio, Baseten, AssemblyAI, DeepInfra, fal.ai, Modal, Novita AI, SambaNova, Hyperbolic, Nebius AI, FriendliAI, SiliconFlow, Lepton AI, Chutes AI, Parasail, TwelveLabs, Mixedbread AI, Upstage, OpenPipe, Featherless AI, Kluster AI.
 - **Cloud, Infrastructure & Databases:** AWS, Azure Storage, Cloudflare, DigitalOcean, Fly.io, Vercel, Netlify, Render, Deno Deploy, PlanetScale, Neon, Supabase, Tinybird, Databricks, Terraform Cloud, Pulumi, Docker Hub, Doppler, Vault, 1Password, Tailscale, Grafana, Sentry, Honeycomb, New Relic, Dynatrace, Axiom, Okta, Alibaba Cloud, Scalingo, Dropbox, Yandex Cloud, UpCloud, Database URIs.
@@ -153,7 +153,7 @@ Claude Code adds an entry in `.claude/settings.json` running `clawleak guard che
 flowchart LR
   A["AI Agent Stores (~/.claude, ~/.codex, ~/.gemini, MCP, Aider)"] --> B["Discovery & Git Hygiene Auditor"]
   C["Workspace & Staged Files"] --> B
-  B --> D["184 Precision Detectors + Entropy & Placeholder Filter"]
+  B --> D["186 Precision Detectors + Entropy & Placeholder Filter"]
   D --> E["Masked Reports (Text / JSON / SARIF 2.1.0 / Markdown / JUnit / Badge)"]
   D --> F["Lossless AST Clean (JSON / JSONL -> JSON.parse verified)"]
   G["Claude PreToolUse & Git pre-commit Hooks"] --> D
@@ -184,7 +184,7 @@ Use directly with [`pre-commit`](https://pre-commit.com/) (`.pre-commit-config.y
 ```yaml
 repos:
   - repo: https://github.com/tranhoangtu-it/clawleak
-    rev: v1.28.13
+    rev: v1.28.14
     hooks:
       - id: clawleak
       - id: clawleak-doctor
