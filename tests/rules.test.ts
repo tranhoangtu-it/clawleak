@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 164 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(164);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(164);
+  it("exports 166 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(166);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(166);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(164);
-    expect(summary.providers).toBeGreaterThanOrEqual(101);
+    expect(summary.total).toBe(166);
+    expect(summary.providers).toBeGreaterThanOrEqual(103);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(164);
+    ).toBe(166);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(164);
+    ).toBe(166);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -972,5 +972,19 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["mem0-api-key", "composio-api-key"]);
+  });
+
+  it("detects v1.28.4 Baseten and AssemblyAI API tokens cleanly", () => {
+    const basetenTok = ["baseten", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8"].join(".");
+    const assemblyTok = ["a9b8c7d6e5f4", "1a2b3c4d5e6f", "99887766"].join("");
+    const lowEntropyBaseten = "aaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const sample = [
+      `BASETEN_API_KEY=${basetenTok}`,
+      `ASSEMBLYAI_API_KEY="${assemblyTok}"`,
+      `BASETEN_API_KEY=${lowEntropyBaseten}`,
+      'ASSEMBLYAI_API_KEY="placeholder_not_real_key_val"',
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["baseten-api-key", "assemblyai-api-key"]);
   });
 });
