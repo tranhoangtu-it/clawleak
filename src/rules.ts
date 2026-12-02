@@ -2133,4 +2133,32 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.5,
     redactionTag: "PARASAIL_API_KEY",
   },
+  {
+    id: "twelvelabs-api-key",
+    name: "TwelveLabs API Key",
+    provider: "TwelveLabs",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "TwelveLabs multimodal video API key (tlk_*) or token paired with TWELVELABS_API_KEY.",
+    pattern:
+      /(?:TWELVELABS_API_KEY["'\s:=]+|\b(?=tlk_[A-Za-z0-9]{20,64}))([A-Za-z0-9_-]{24,64})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "TWELVELABS_API_KEY",
+  },
+  {
+    id: "mixedbread-api-key",
+    name: "Mixedbread AI API Key",
+    provider: "Mixedbread AI",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Mixedbread AI embeddings/rerank API key (mxb_*) or token paired with MIXEDBREAD_API_KEY / MXBAI_API_KEY.",
+    pattern:
+      /(?:(?:MIXEDBREAD|MXBAI)_API_KEY["'\s:=]+|\b(?=mxb_[A-Za-z0-9_-]{20,64}))([A-Za-z0-9_-]{24,64})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "MIXEDBREAD_API_KEY",
+  },
 ];

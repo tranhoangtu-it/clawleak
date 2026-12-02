@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 178 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(178);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(178);
+  it("exports 180 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(180);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(180);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(178);
-    expect(summary.providers).toBeGreaterThanOrEqual(109);
+    expect(summary.total).toBe(180);
+    expect(summary.providers).toBeGreaterThanOrEqual(111);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(178);
+    ).toBe(180);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(178);
+    ).toBe(180);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1090,6 +1090,30 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "chutes-api-key",
       "parasail-api-key",
       "parasail-api-key",
+    ]);
+  });
+
+  it("detects v1.28.11 TwelveLabs and Mixedbread AI keys cleanly without colliding", () => {
+    const twelvePat = ["tlk", "7a9b3c5d2e4f8g1h6j0k9m2n4p7q5r8t"].join("_");
+    const twelveEnv = ["twelvelabs", "8mP3qR6sT2wZ5bK9dF1gH4jL7nV0xC"].join("_");
+    const mxbPat = ["mxb", "9kX2mP4qR7vL1nW5tY3bZ6cF0hJ8dG"].join("_");
+    const mxbEnv = ["mixedbread", "4mN7pQ2sT5wZ8bK1dF3gH6jL9rV0xC"].join("_");
+    const lowEntropyTwelve = "tlk_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const lowEntropyMxb = "your_mixedbread_api_key_here";
+    const sample = [
+      `VIDEO_KEY="${twelvePat}"`,
+      `TWELVELABS_API_KEY=${twelveEnv}`,
+      `EMBED_KEY="${mxbPat}"`,
+      `MXBAI_API_KEY="${mxbEnv}"`,
+      `TWELVELABS_API_KEY=${lowEntropyTwelve}`,
+      `MIXEDBREAD_API_KEY=${lowEntropyMxb}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "twelvelabs-api-key",
+      "twelvelabs-api-key",
+      "mixedbread-api-key",
+      "mixedbread-api-key",
     ]);
   });
 });
