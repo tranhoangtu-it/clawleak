@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 180 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(180);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(180);
+  it("exports 182 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(182);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(182);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(180);
-    expect(summary.providers).toBeGreaterThanOrEqual(111);
+    expect(summary.total).toBe(182);
+    expect(summary.providers).toBeGreaterThanOrEqual(113);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(180);
+    ).toBe(182);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(180);
+    ).toBe(182);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1114,6 +1114,30 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "twelvelabs-api-key",
       "mixedbread-api-key",
       "mixedbread-api-key",
+    ]);
+  });
+
+  it("detects v1.28.12 Upstage Solar and OpenPipe API keys cleanly without colliding", () => {
+    const upPat = ["up", "7a9b3c5d2e4f8g1h6j0k9m2n4p7q5r8t"].join("_");
+    const upEnv = ["upstage", "8mP3qR6sT2wZ5bK9dF1gH4jL7nV0xC"].join("_");
+    const opPat = ["opk", "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"].join("_");
+    const opEnv = ["openpipe", "4mN7pQ2sT5wZ8bK1dF3gH6jL9rV0xC"].join("_");
+    const lowEntropyUp = "up_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const lowEntropyOp = "your_openpipe_api_key_here";
+    const sample = [
+      `SOLAR_KEY="${upPat}"`,
+      `UPSTAGE_API_KEY=${upEnv}`,
+      `FINETUNE_KEY="${opPat}"`,
+      `OPENPIPE_API_KEY="${opEnv}"`,
+      `UPSTAGE_API_KEY=${lowEntropyUp}`,
+      `OPENPIPE_API_KEY=${lowEntropyOp}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "upstage-api-key",
+      "upstage-api-key",
+      "openpipe-api-key",
+      "openpipe-api-key",
     ]);
   });
 });

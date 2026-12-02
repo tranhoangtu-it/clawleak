@@ -2161,4 +2161,32 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.5,
     redactionTag: "MIXEDBREAD_API_KEY",
   },
+  {
+    id: "upstage-api-key",
+    name: "Upstage Solar API Key",
+    provider: "Upstage",
+    severity: "critical",
+    category: "ai-llm",
+    description:
+      "Upstage Solar Pro / Document Parse API key (up_*) or token paired with UPSTAGE_API_KEY.",
+    pattern:
+      /(?:UPSTAGE_API_KEY["'\s:=]+|\b(?=up_[A-Za-z0-9]{28,64}))([A-Za-z0-9_-]{24,64})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "UPSTAGE_API_KEY",
+  },
+  {
+    id: "openpipe-api-key",
+    name: "OpenPipe Fine-Tuning API Key",
+    provider: "OpenPipe",
+    severity: "critical",
+    category: "ai-llm",
+    description:
+      "OpenPipe fine-tuned LLM inference & logging API key (opk_*) or token paired with OPENPIPE_API_KEY.",
+    pattern:
+      /(?:OPENPIPE_API_KEY["'\s:=]+|\b(?=opk_[A-Za-z0-9]{28,64}))([A-Za-z0-9_-]{24,64})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "OPENPIPE_API_KEY",
+  },
 ];
