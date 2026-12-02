@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 168 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(168);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(168);
+  it("exports 170 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(170);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(170);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(168);
+    expect(summary.total).toBe(170);
     expect(summary.providers).toBeGreaterThanOrEqual(105);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(168);
+    ).toBe(170);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(168);
+    ).toBe(170);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1003,5 +1003,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["deepinfra-api-key", "fal-api-key"]);
+  });
+
+  it("detects v1.28.6 Modal and Novita AI API tokens cleanly", () => {
+    const modalTok = ["as", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8"].join("-");
+    const novitaTok = ["sk", "7kX9mP2qR5vL8nW3tY1bZ4cF6hJ0gD4"].join("_");
+    const lowEntropyModal = "aaaaaaaaaaaaaaaaaaaaaaaa";
+    const lowEntropyNovita = "placeholder_not_a_real_novita_key";
+    const sample = [
+      `MODAL_TOKEN_SECRET=${modalTok}`,
+      `NOVITA_API_KEY="${novitaTok}"`,
+      `MODAL_TOKEN_SECRET=${lowEntropyModal}`,
+      `NOVITA_API_KEY=${lowEntropyNovita}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["modal-token-secret", "novita-api-key"]);
   });
 });

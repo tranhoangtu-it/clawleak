@@ -173,7 +173,7 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     };
     expect(sarif.version).toBe("2.1.0");
     expect(sarif.runs[0]?.tool.driver.name).toBe("clawleak");
-    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(168);
+    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(170);
     expect(sarif.runs[0]?.results[0]?.ruleId).toBe("github-pat");
 
     const md = formatMarkdownReport(report);
