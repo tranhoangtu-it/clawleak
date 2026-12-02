@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 176 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(176);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(176);
+  it("exports 178 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(178);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(178);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(176);
-    expect(summary.providers).toBeGreaterThanOrEqual(107);
+    expect(summary.total).toBe(178);
+    expect(summary.providers).toBeGreaterThanOrEqual(109);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(176);
+    ).toBe(178);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(176);
+    ).toBe(178);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1067,5 +1067,29 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["siliconflow-api-key", "lepton-api-token", "lepton-api-token"]);
+  });
+
+  it("detects v1.28.10 Chutes AI and Parasail AI keys cleanly without colliding", () => {
+    const chutesPat = ["cpk", "7a9b3c5d2e4f8g1h6j0k9m2n4p7q5r8t1v3w"].join("_");
+    const chutesEnv = ["chutes", "8mP3qR6sT2wZ5bK9dF1gH4jL7nV0xC2yE"].join("_");
+    const parasailPat = ["psk", "9kX2mP4qR7vL1nW5tY3bZ6cF0hJ8dG"].join("-");
+    const parasailEnv = ["parasail", "4mN7pQ2sT5wZ8bK1dF3gH6jL9rV0xC"].join("_");
+    const lowEntropyChutes = "cpk_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const lowEntropyParasail = "your_parasail_api_key_here";
+    const sample = [
+      `CHUTES_API_KEY=${chutesPat}`,
+      `CHUTES_API_TOKEN="${chutesEnv}"`,
+      `PARASAIL_KEY="${parasailPat}"`,
+      `PARASAIL_API_KEY="${parasailEnv}"`,
+      `CHUTES_API_KEY=${lowEntropyChutes}`,
+      `PARASAIL_API_KEY=${lowEntropyParasail}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "chutes-api-key",
+      "chutes-api-key",
+      "parasail-api-key",
+      "parasail-api-key",
+    ]);
   });
 });

@@ -2106,4 +2106,31 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.6,
     redactionTag: "LEPTON_API_TOKEN",
   },
+  {
+    id: "chutes-api-key",
+    name: "Chutes AI API Key",
+    provider: "Chutes AI",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Chutes AI inference API key (cpk_*) or token paired with CHUTES_API_KEY / CHUTES_API_TOKEN.",
+    pattern:
+      /(?:CHUTES_(?:API_KEY|API_TOKEN)["'\s:=]+|\b(?=cpk_[A-Za-z0-9_.-]{32,96}))([A-Za-z0-9_.-]{24,96})(?=[^A-Za-z0-9_.-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "CHUTES_API_KEY",
+  },
+  {
+    id: "parasail-api-key",
+    name: "Parasail AI API Key",
+    provider: "Parasail",
+    severity: "high",
+    category: "ai-llm",
+    description: "Parasail AI inference API key (psk-*) or token paired with PARASAIL_API_KEY.",
+    pattern:
+      /(?:PARASAIL_API_KEY["'\s:=]+|\b(?=psk-[A-Za-z0-9_-]{28,64}))([A-Za-z0-9_-]{24,64})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "PARASAIL_API_KEY",
+  },
 ];
