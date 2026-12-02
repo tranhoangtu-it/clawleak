@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 166 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(166);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(166);
+  it("exports 168 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(168);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(168);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(166);
-    expect(summary.providers).toBeGreaterThanOrEqual(103);
+    expect(summary.total).toBe(168);
+    expect(summary.providers).toBeGreaterThanOrEqual(105);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(166);
+    ).toBe(168);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(166);
+    ).toBe(168);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -986,5 +986,22 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["baseten-api-key", "assemblyai-api-key"]);
+  });
+
+  it("detects v1.28.5 DeepInfra and fal.ai API tokens cleanly", () => {
+    const deepinfraTok = ["di", "9xK2mP4qR7vL1nW5tY3bZ6cF0hJ8dG2"].join("_");
+    const falTok = ["c4a9e1b2-7f3d-4c8e-9a10-2b5f8e1c4d7a", "7kX9mP2qR5vL8nW3tY1bZ4cF6hJ0g"].join(
+      ":",
+    );
+    const lowEntropyDi = "aaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const lowEntropyFal = "11111111-1111-1111-1111-111111111111:aaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const sample = [
+      `DEEPINFRA_API_KEY=${deepinfraTok}`,
+      `FAL_KEY="${falTok}"`,
+      `DEEPINFRA_TOKEN=${lowEntropyDi}`,
+      `FAL_KEY=${lowEntropyFal}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["deepinfra-api-key", "fal-api-key"]);
   });
 });
