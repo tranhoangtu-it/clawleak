@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 172 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(172);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(172);
+  it("exports 174 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(174);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(174);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(172);
+    expect(summary.total).toBe(174);
     expect(summary.providers).toBeGreaterThanOrEqual(105);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(172);
+    ).toBe(174);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(172);
+    ).toBe(174);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1033,5 +1033,22 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["sambanova-api-key", "hyperbolic-api-key"]);
+  });
+
+  it("detects v1.28.8 Nebius AI Studio and FriendliAI tokens cleanly", () => {
+    const nebiusTok = ["nebius", "7kX2mP4qR9vL1nW5tY3bZ6cF0hJ8dG2"].join(".");
+    const friendliPat = ["flp", "8kX2mP4qR7vL1nW5tY3bZ6cF0hJ9sA4dG"].join("_");
+    const friendliEnvTok = ["pat", "9mN3pQ6sT2wZ5bK8dF1gH4jL7rV0xC2"].join("_");
+    const lowEntropyNebius = "your_nebius_api_key_here";
+    const lowEntropyFriendli = "your_friendli_token_here";
+    const sample = [
+      `NEBIUS_API_KEY=${nebiusTok}`,
+      `FRIENDLI_PAT="${friendliPat}"`,
+      `FRIENDLI_TOKEN="${friendliEnvTok}"`,
+      `NEBIUS_API_KEY=${lowEntropyNebius}`,
+      `FRIENDLI_TOKEN=${lowEntropyFriendli}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["nebius-api-key", "friendli-token", "friendli-token"]);
   });
 });

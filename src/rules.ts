@@ -2052,4 +2052,31 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.3,
     redactionTag: "HYPERBOLIC_API_KEY",
   },
+  {
+    id: "nebius-api-key",
+    name: "Nebius AI Studio API Key",
+    provider: "Nebius AI",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Nebius AI Studio / IAM inference API key paired with NEBIUS_API_KEY or NEBIUS_IAM_TOKEN.",
+    pattern: /NEBIUS_(?:API_KEY|IAM_TOKEN)["'\s:=]+([A-Za-z0-9_.-]{24,180})(?=[^A-Za-z0-9_.-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "NEBIUS_API_KEY",
+  },
+  {
+    id: "friendli-token",
+    name: "FriendliAI Personal Access Token",
+    provider: "FriendliAI",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "FriendliAI inference token (flp_*) or API token paired with FRIENDLI_TOKEN / FRIENDLI_API_KEY.",
+    pattern:
+      /(?:FRIENDLI_(?:TOKEN|API_KEY)["'\s:=]+|\b(?=flp_[A-Za-z0-9_-]{32,96}))([A-Za-z0-9_-]{24,96})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "FRIENDLI_TOKEN",
+  },
 ];
