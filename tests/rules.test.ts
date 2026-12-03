@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 198 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(198);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(198);
+  it("exports 200 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(200);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(200);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(198);
-    expect(summary.providers).toBeGreaterThanOrEqual(123);
+    expect(summary.total).toBe(200);
+    expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(198);
+    ).toBe(200);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(198);
+    ).toBe(200);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1311,5 +1311,22 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["hume-api-key", "hume-api-key", "playht-api-key", "playht-api-key"]);
+  });
+
+  it("detects v1.28.21 Speechmatics and Murf AI voice API keys cleanly without false positives", () => {
+    const speechTok = ["sm", "8xM3qP7rT2wZ5bK9dF1gH4jL6nV0cA"].join("_");
+    const murfTok = ["ap2", "7f8b9c0d-1e2f-3a4b-5c6d-7e8f9a0b1c2d"].join("_");
+    const murfEnv = ["mf", "4aB7cD0eF3gH6jK9mN2pQ5rT8vW1xZ"].join("_");
+    const lowEntropySpeech = "sm_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholderMurf = "your_murf_api_key_here";
+    const sample = [
+      `SPEECHMATICS_API_KEY="${speechTok}"`,
+      `VOICE_DUBBING_KEY="${murfTok}"`,
+      `MURF_API_KEY=${murfEnv}`,
+      `SPEECHMATICS_API_KEY=${lowEntropySpeech}`,
+      `MURF_API_KEY=${placeholderMurf}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["speechmatics-api-key", "murf-api-key", "murf-api-key"]);
   });
 });
