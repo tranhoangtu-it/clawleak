@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 212 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(212);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(212);
+  it("exports 214 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(214);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(214);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(212);
+    expect(summary.total).toBe(214);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(212);
+    ).toBe(214);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(212);
+    ).toBe(214);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1420,5 +1420,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["inworld-api-key", "hedra-api-key"]);
+  });
+
+  it("detects v1.28.28 Fireflies.ai and tl;dv meeting/voice AI API keys cleanly without false positives", () => {
+    const firefliesTok = ["ffl", "9xK2mN5pQ8rT1vW4yZ7bC0dE3gH6jL"].join("_");
+    const tldvTok = ["tldv", "6mP3qS9uW2xZ5bC8dF1gH4kL7pR0tV"].join("_");
+    const lowEntropy = "ffl_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_tldv_api_key_here";
+    const sample = [
+      `FIREFLIES_API_KEY="${firefliesTok}"`,
+      `TLDV_API_KEY=${tldvTok}`,
+      `FIREFLIES_API_KEY=${lowEntropy}`,
+      `TLDV_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["fireflies-api-key", "tldv-api-key"]);
   });
 });
