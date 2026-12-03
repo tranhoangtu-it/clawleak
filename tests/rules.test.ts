@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 194 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(194);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(194);
+  it("exports 196 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(196);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(196);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(194);
+    expect(summary.total).toBe(196);
     expect(summary.providers).toBeGreaterThanOrEqual(123);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(194);
+    ).toBe(196);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(194);
+    ).toBe(196);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1273,5 +1273,24 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["gladia-api-key", "gladia-api-key", "vapi-api-key", "vapi-api-key"]);
+  });
+
+  it("detects v1.28.19 Retell AI and Bland AI Voice Agent keys cleanly without false positives", () => {
+    const retellTok = ["key", "8xM3qP7rT2wZ5bK9dF1gH4jL6nV0cA"].join("_");
+    const retellEnv = ["rt", "6mN9qP2rT5wZ8bK1dF4gH7jL0nV3xC"].join("_");
+    const blandOrg = ["org", "7mN2qR5tW8zB1dF4gH6jL9nP3sV0xC2a"].join("_");
+    const blandEnv = ["bl", "9vX3mP6qR2sT5wZ8bK1dF4gH7jL0nC"].join("_");
+    const lowEntropyRetell = "key_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholderBland = "your_bland_api_key_here";
+    const sample = [
+      `VOICE_AGENT_TOKEN="${retellTok}"`,
+      `RETELL_API_KEY=${retellEnv}`,
+      `ORG_AUTH="${blandOrg}"`,
+      `BLAND_API_KEY=${blandEnv}`,
+      `RETELL_API_KEY=${lowEntropyRetell}`,
+      `BLAND_API_KEY=${placeholderBland}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["retell-api-key", "retell-api-key", "bland-api-key", "bland-api-key"]);
   });
 });

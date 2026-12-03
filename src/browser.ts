@@ -2,7 +2,7 @@ import { classifySourcePath, collectLineMatches, maskSecret, redactContent } fro
 import { BUILTIN_RULES, VALID_RULE_CATEGORIES, summarizeRules } from "./rules.js";
 import type { RuleCategory, Severity } from "./types.js";
 
-export const BROWSER_TOOL_VERSION = "1.28.18";
+export const BROWSER_TOOL_VERSION = "1.28.19";
 
 export { BUILTIN_RULES, VALID_RULE_CATEGORIES, summarizeRules };
 

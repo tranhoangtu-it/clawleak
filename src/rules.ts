@@ -2353,4 +2353,31 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.3,
     redactionTag: "VAPI_API_KEY",
   },
+  {
+    id: "retell-api-key",
+    name: "Retell AI Voice Agent API Key",
+    provider: "Retell AI",
+    severity: "high",
+    category: "ai-llm",
+    description: "Retell AI voice agent key (key_*) or token paired with RETELL_API_KEY.",
+    pattern:
+      /(?:RETELL_API_KEY["'\s:=]+|\b(?=key_[A-Za-z0-9]{24,64}))([A-Za-z0-9_-]{24,68})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "RETELL_API_KEY",
+  },
+  {
+    id: "bland-api-key",
+    name: "Bland AI Voice API Key",
+    provider: "Bland AI",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Bland AI phone-agent key (org_*) or token paired with BLAND_API_KEY or BLAND_SECRET_KEY.",
+    pattern:
+      /(?:BLAND_(?:API|SECRET)_KEY["'\s:=]+|\b(?=org_[A-Za-z0-9]{24,80}))([A-Za-z0-9_-]{24,84})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "BLAND_API_KEY",
+  },
 ];
