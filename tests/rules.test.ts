@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 208 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(208);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(208);
+  it("exports 210 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(210);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(210);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(208);
+    expect(summary.total).toBe(210);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(208);
+    ).toBe(210);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(208);
+    ).toBe(210);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1390,5 +1390,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["wellsaid-api-key", "camb-api-key"]);
+  });
+
+  it("detects v1.28.26 Zyphra and Krea AI voice/image API keys cleanly without false positives", () => {
+    const zyphraTok = ["zph", "8mQ4pR7tV2wX9yZ3aB6cD1eF5gH0jK"].join("_");
+    const kreaTok = ["kra", "5nP9qS2uW4xZ7bC1dF3gH6jM8kL0pN"].join("_");
+    const lowEntropy = "zph_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_krea_api_key_here";
+    const sample = [
+      `ZYPHRA_API_KEY="${zyphraTok}"`,
+      `KREA_API_KEY=${kreaTok}`,
+      `ZYPHRA_API_KEY=${lowEntropy}`,
+      `KREA_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["zyphra-api-key", "krea-api-key"]);
   });
 });
