@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 206 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(206);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(206);
+  it("exports 208 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(208);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(208);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(206);
+    expect(summary.total).toBe(208);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(206);
+    ).toBe(208);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(206);
+    ).toBe(208);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1375,5 +1375,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["resemble-api-key", "resemble-api-key", "neuphonic-api-key"]);
+  });
+
+  it("detects v1.28.25 WellSaid Labs and CAMB.AI voice API keys cleanly without false positives", () => {
+    const wellsaidTok = ["wsl", "9kL2mN5pQ8rT4vW7xZ1aB6cD3eF0gH"].join("_");
+    const cambTok = ["cmb", "6hJ9kM2nP5qR8tV1wX3yZ7bC4dF0gL"].join("_");
+    const lowEntropy = "wsl_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_camb_api_key_here";
+    const sample = [
+      `WELLSAID_API_KEY="${wellsaidTok}"`,
+      `CAMB_API_KEY=${cambTok}`,
+      `WELLSAID_API_KEY=${lowEntropy}`,
+      `CAMB_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["wellsaid-api-key", "camb-api-key"]);
   });
 });

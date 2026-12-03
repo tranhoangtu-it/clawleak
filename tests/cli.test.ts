@@ -30,7 +30,7 @@ describe("clawleak compiled CLI E2E", () => {
   it("prints help, version, and rules JSON", () => {
     const ver = spawnSync("node", [CLI_PATH, "--version"], { encoding: "utf-8" });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe("1.28.24");
+    expect(ver.stdout.trim()).toBe("1.28.25");
 
     const help = spawnSync("node", [CLI_PATH, "--help"], { encoding: "utf-8" });
     expect(help.status).toBe(0);
@@ -56,7 +56,7 @@ describe("clawleak compiled CLI E2E", () => {
     const rules = spawnSync("node", [CLI_PATH, "rules", "--json"], { encoding: "utf-8" });
     expect(rules.status).toBe(0);
     const parsed = JSON.parse(rules.stdout) as { count: number };
-    expect(parsed.count).toBe(206);
+    expect(parsed.count).toBe(208);
 
     const ignoredRulesCli = spawnSync(
       "node",
@@ -68,7 +68,7 @@ describe("clawleak compiled CLI E2E", () => {
       count: number;
       rules: Array<{ id: string }>;
     };
-    expect(ignoredParsed.count).toBe(204);
+    expect(ignoredParsed.count).toBe(206);
     expect(ignoredParsed.rules.some((r) => r.id === "openai-api-key")).toBe(false);
     expect(ignoredParsed.rules.some((r) => r.id === "anthropic-api-key")).toBe(false);
 
@@ -405,14 +405,14 @@ describe("clawleak compiled CLI E2E", () => {
       bySeverity: Record<string, number>;
       byCategory: Record<string, number>;
     };
-    expect(statsPayload.total).toBe(207);
+    expect(statsPayload.total).toBe(209);
     expect(statsPayload.providers).toBeGreaterThanOrEqual(105);
 
     const statsText = spawnSync("node", [CLI_PATH, "rules", "--cwd", cwd, "--stats"], {
       encoding: "utf-8",
     });
     expect(statsText.status).toBe(0);
-    expect(statsText.stdout).toContain("Rule coverage: 207 rule(s) across");
+    expect(statsText.stdout).toContain("Rule coverage: 209 rule(s) across");
 
     const sortedRules = spawnSync(
       "node",
