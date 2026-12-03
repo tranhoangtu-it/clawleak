@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 214 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(214);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(214);
+  it("exports 216 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(216);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(216);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(214);
+    expect(summary.total).toBe(216);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(214);
+    ).toBe(216);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(214);
+    ).toBe(216);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1435,5 +1435,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["fireflies-api-key", "tldv-api-key"]);
+  });
+
+  it("detects v1.28.29 Recall.ai and Symbl.ai meeting/conversation AI API keys cleanly without false positives", () => {
+    const recallTok = ["rcl", "8xM2pQ5rT9vW1yZ4aB7cD0eF3gH6jL"].join("_");
+    const symblTok = ["sym", "5jK9mP2qS6uW0xZ3bC7dF1gH4kL8pR"].join("_");
+    const lowEntropy = "rcl_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_symbl_api_key_here";
+    const sample = [
+      `RECALL_API_KEY="${recallTok}"`,
+      `SYMBL_API_KEY=${symblTok}`,
+      `RECALL_API_KEY=${lowEntropy}`,
+      `SYMBL_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["recall-api-key", "symbl-api-key"]);
   });
 });

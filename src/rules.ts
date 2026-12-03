@@ -2602,4 +2602,30 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.3,
     redactionTag: "TLDV_API_KEY",
   },
+  {
+    id: "recall-api-key",
+    name: "Recall.ai Meeting Bot API Key",
+    provider: "Recall.ai",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Recall.ai meeting recording & real-time transcript API key paired with RECALL_API_KEY.",
+    pattern: /(?:RECALL_API_KEY["'\s:=]+)([A-Za-z0-9_-]{24,80})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "RECALL_API_KEY",
+  },
+  {
+    id: "symbl-api-key",
+    name: "Symbl.ai Conversation Intelligence API Key",
+    provider: "Symbl.ai",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Symbl.ai streaming speech & conversation intelligence API key paired with SYMBL_API_KEY.",
+    pattern: /(?:SYMBL_API_KEY["'\s:=]+)([A-Za-z0-9_-]{24,80})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "SYMBL_API_KEY",
+  },
 ];
