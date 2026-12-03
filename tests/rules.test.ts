@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 204 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(204);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(204);
+  it("exports 206 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(206);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(206);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(204);
+    expect(summary.total).toBe(206);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(204);
+    ).toBe(206);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(204);
+    ).toBe(206);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1359,5 +1359,21 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["soniox-api-key", "sarvam-api-key", "sarvam-api-key"]);
+  });
+
+  it("detects v1.28.24 Resemble AI and Neuphonic voice API keys cleanly without false positives", () => {
+    const resembleTok = ["rsm", "4kL9mN2pQ7rT3vW6xZ8aB1cD5eF0gH"].join("_");
+    const neuphonicTok = ["nph", "8hJ2kM5nP9qR3tV6wX4yZ1bC7dF0gL"].join("_");
+    const lowEntropy = "rsm_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_neuphonic_api_key_here";
+    const sample = [
+      `RESEMBLE_API_KEY="${resembleTok}"`,
+      `RESEMBLE_TOKEN=${resembleTok}`,
+      `NEUPHONIC_API_KEY="${neuphonicTok}"`,
+      `RESEMBLE_API_KEY=${lowEntropy}`,
+      `NEUPHONIC_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["resemble-api-key", "resemble-api-key", "neuphonic-api-key"]);
   });
 });
