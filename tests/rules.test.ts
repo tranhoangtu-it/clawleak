@@ -24,7 +24,7 @@ const FIXTURES = {
   awsSecret: ["wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYMockSecret"].join("/"),
   ghPat: ["ghp", "MockUnitTestGitHubToken0123456789abcdef"].join("_"),
   gitlabPat: ["glpat", "MockUnitTestGitLab012345"].join("-"),
-  slackTok: ["xoxb", "123456789012", "987654321098", "MockSlackToken9988"].join("-"),
+  slackTok: ["xoxb", "123456789012", "987654321298", "MockSlackToken9988"].join("-"),
   slackHook: [
     "https://hooks.slack.com/services/",
     "T94A82B19/",
@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 210 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(210);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(210);
+  it("exports 212 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(212);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(212);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(210);
+    expect(summary.total).toBe(212);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(210);
+    ).toBe(212);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(210);
+    ).toBe(212);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1405,5 +1405,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["zyphra-api-key", "krea-api-key"]);
+  });
+
+  it("detects v1.28.27 Inworld AI and Hedra character/voice API keys cleanly without false positives", () => {
+    const inworldTok = ["inw", "7mN3pQ6rT9vW2xZ5aB8cD1eF4gH0jL"].join("_");
+    const hedraTok = ["hdr", "4jK8mP2qS5uW9xZ3bC6dF1gH7kL0pR"].join("_");
+    const lowEntropy = "inw_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_hedra_api_key_here";
+    const sample = [
+      `INWORLD_API_KEY="${inworldTok}"`,
+      `HEDRA_API_KEY=${hedraTok}`,
+      `INWORLD_API_KEY=${lowEntropy}`,
+      `HEDRA_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["inworld-api-key", "hedra-api-key"]);
   });
 });
