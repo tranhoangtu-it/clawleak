@@ -2272,4 +2272,30 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.5,
     redactionTag: "LAMBDA_API_KEY",
   },
+  {
+    id: "vectara-api-key",
+    name: "Vectara API Key",
+    provider: "Vectara",
+    severity: "high",
+    category: "ai-llm",
+    description: "Vectara RAG platform API key (zqt_*) or token paired with VECTARA_API_KEY.",
+    pattern:
+      /(?:VECTARA_API_KEY["'\s:=]+|\b(?=zqt_[A-Za-z0-9_-]{28,80}))([A-Za-z0-9_-]{24,84})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "VECTARA_API_KEY",
+  },
+  {
+    id: "nomic-api-key",
+    name: "Nomic AI API Key",
+    provider: "Nomic AI",
+    severity: "high",
+    category: "ai-llm",
+    description: "Nomic Atlas & Embed API key (nk-*) or token paired with NOMIC_API_KEY.",
+    pattern:
+      /(?:NOMIC_API_KEY["'\s:=]+|\b(?=nk-[A-Za-z0-9_-]{28,64}))([A-Za-z0-9_-]{24,68})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "NOMIC_API_KEY",
+  },
 ];

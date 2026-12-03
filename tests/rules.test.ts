@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 188 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(188);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(188);
+  it("exports 190 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(190);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(190);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(188);
-    expect(summary.providers).toBeGreaterThanOrEqual(119);
+    expect(summary.total).toBe(190);
+    expect(summary.providers).toBeGreaterThanOrEqual(121);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(188);
+    ).toBe(190);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(188);
+    ).toBe(190);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1211,5 +1211,24 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "lambda-cloud-api-key",
       "lambda-cloud-api-key",
     ]);
+  });
+
+  it("detects v1.28.16 Vectara and Nomic AI API keys cleanly without false positives", () => {
+    const vcPat = ["zqt", "7a9b3c5d2e4f8a1b6c0d9e2f4a7b5c8d3e6f"].join("_");
+    const vcEnv = ["vct", "8mP3qR6sT2wZ5bK9dF1gH4jL7nV0xC"].join("_");
+    const nmPat = ["nk", "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"].join("-");
+    const nmEnv = ["nomic", "4mN7pQ2sT5wZ8bK1dF3gH6jL9rV0xC"].join("_");
+    const lowEntropyVc = "zqt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholderNm = "your_nomic_api_key_here";
+    const sample = [
+      `VECTARA_RAG_TOKEN="${vcPat}"`,
+      `VECTARA_API_KEY=${vcEnv}`,
+      `ATLAS_KEY="${nmPat}"`,
+      `NOMIC_API_KEY=${nmEnv}`,
+      `VECTARA_API_KEY=${lowEntropyVc}`,
+      `NOMIC_API_KEY=${placeholderNm}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["vectara-api-key", "vectara-api-key", "nomic-api-key", "nomic-api-key"]);
   });
 });
