@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 196 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(196);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(196);
+  it("exports 198 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(198);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(198);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(196);
+    expect(summary.total).toBe(198);
     expect(summary.providers).toBeGreaterThanOrEqual(123);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(196);
+    ).toBe(198);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(196);
+    ).toBe(198);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1292,5 +1292,24 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["retell-api-key", "retell-api-key", "bland-api-key", "bland-api-key"]);
+  });
+
+  it("detects v1.28.20 Hume AI and PlayHT voice API keys cleanly without false positives", () => {
+    const humeTok = ["hm", "9kL2mN5pQ8rS1tU4vW7xY0zB3cD6eF"].join("_");
+    const humeSec = ["hs", "4aB7cD0eF3gH6jK9mN2pQ5rT8vW1xZ"].join("_");
+    const playhtTok = ["ph", "7mN0pQ3rS6tU9vW2xY5zA8bC1dE4f"].join("_");
+    const playhtSec = ["ps", "2dE5fG8hJ1kL4mN7pQ0rS3tV6wX9yZ"].join("_");
+    const lowEntropyHume = "hm_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholderPlayht = "your_playht_api_key_here";
+    const sample = [
+      `HUME_API_KEY="${humeTok}"`,
+      `HUME_SECRET_KEY=${humeSec}`,
+      `PLAYHT_API_KEY="${playhtTok}"`,
+      `PLAYHT_SECRET_KEY=${playhtSec}`,
+      `HUME_API_KEY=${lowEntropyHume}`,
+      `PLAYHT_API_KEY=${placeholderPlayht}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["hume-api-key", "hume-api-key", "playht-api-key", "playht-api-key"]);
   });
 });
