@@ -2245,4 +2245,31 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.5,
     redactionTag: "REQUESTY_API_KEY",
   },
+  {
+    id: "ai21-api-key",
+    name: "AI21 Labs API Key",
+    provider: "AI21 Labs",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "AI21 Labs Studio/Jamba API key (ai21-*) or token paired with AI21_API_KEY / AI21_STUDIO_KEY.",
+    pattern:
+      /(?:AI21_(?:API_KEY|STUDIO_KEY)["'\s:=]+|\b(?=ai21-[A-Za-z0-9_-]{28,64}))([A-Za-z0-9_-]{24,72})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "AI21_API_KEY",
+  },
+  {
+    id: "lambda-cloud-api-key",
+    name: "Lambda Cloud API Key",
+    provider: "Lambda Cloud",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Lambda Cloud GPU/Inference API key paired with LAMBDA_API_KEY / LAMBDA_CLOUD_API_KEY.",
+    pattern: /(?:LAMBDA_(?:CLOUD_)?API_KEY["'\s:=]+)([A-Za-z0-9_-]{24,72})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "LAMBDA_API_KEY",
+  },
 ];

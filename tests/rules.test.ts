@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 186 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(186);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(186);
+  it("exports 188 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(188);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(188);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(186);
-    expect(summary.providers).toBeGreaterThanOrEqual(117);
+    expect(summary.total).toBe(188);
+    expect(summary.providers).toBeGreaterThanOrEqual(119);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(186);
+    ).toBe(188);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(186);
+    ).toBe(188);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1186,6 +1186,30 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "nvidia-nim-api-key",
       "requesty-api-key",
       "requesty-api-key",
+    ]);
+  });
+
+  it("detects v1.28.15 AI21 Labs and Lambda Cloud API keys cleanly without false positives", () => {
+    const aiPat = ["ai21", "4mP9qR2sT7wZ1bK5dF8gH3jL6nV0xC2yE"].join("-");
+    const aiEnv = ["ai21key", "9a3b7c5d2e8f1a4b6c0d9e3f5a7b2c8d"].join("_");
+    const lmEnv = ["lmbda", "7k2M9pQ4sT8wZ1bR5dF3gH6jN0vX4cY"].join("_");
+    const lmCloud = ["lmbda", "8q5W2eR9tY4uI7oP1aS6dF3gH0jK5lZ"].join("_");
+    const lowEntropyAi = "ai21-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholderLm = "your_lambda_api_key_here";
+    const sample = [
+      `AI21_KEY="${aiPat}"`,
+      `AI21_API_KEY=${aiEnv}`,
+      `LAMBDA_API_KEY="${lmEnv}"`,
+      `LAMBDA_CLOUD_API_KEY=${lmCloud}`,
+      `AI21_STUDIO_KEY=${lowEntropyAi}`,
+      `LAMBDA_API_KEY=${placeholderLm}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "ai21-api-key",
+      "ai21-api-key",
+      "lambda-cloud-api-key",
+      "lambda-cloud-api-key",
     ]);
   });
 });
