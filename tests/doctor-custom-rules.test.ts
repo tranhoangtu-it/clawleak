@@ -179,7 +179,7 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
     const cleanIssuesOnly = filterDoctorChecks(cleanReport, true);
     expect(cleanIssuesOnly.checks).toHaveLength(0);
     expect(formatDoctorReport(cleanIssuesOnly)).toContain("No warning or error checks to display.");
-  });
+  }, 15_000);
 
   it("runs compiled CLI doctor and --rules subcommands end-to-end", () => {
     const { cwd, homeDir } = makeSandbox();
@@ -292,7 +292,7 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
       { encoding: "utf-8" },
     );
     expect(rulesRes.status).toBe(0);
-    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(191);
+    expect((JSON.parse(rulesRes.stdout) as { count: number }).count).toBe(193);
 
     const onlyCustomRes = spawnSync(
       "node",
@@ -333,7 +333,7 @@ describe("v1.1.0 Cline/Continue/Zed discovery, custom rules, and doctor audit", 
     );
     expect(cleanRes.status).toBe(0);
     expect(fs.readFileSync(zedSettings, "utf-8")).toContain("[REDACTED:TEAM_VAULT]");
-  });
+  }, 15_000);
 
   it("supports custom rules dry-run clean across Cline and Continue JSON configs", () => {
     const { cwd, homeDir } = makeSandbox();

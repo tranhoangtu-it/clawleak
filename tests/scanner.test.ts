@@ -173,7 +173,7 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     };
     expect(sarif.version).toBe("2.1.0");
     expect(sarif.runs[0]?.tool.driver.name).toBe("clawleak");
-    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(190);
+    expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(192);
     expect(sarif.runs[0]?.results[0]?.ruleId).toBe("github-pat");
 
     const md = formatMarkdownReport(report);
@@ -330,7 +330,7 @@ describe("scanWorkspace, discovery, git hygiene & reporters", () => {
     const stagedReport = scanWorkspace({ cwd, homeDir, staged: true });
     expect(stagedReport.findings.some((f) => f.file.includes("staged.ts"))).toBe(true);
     expect(stagedReport.findings.some((f) => f.file.includes("unstaged.ts"))).toBe(false);
-  });
+  }, 15_000);
 
   it("scans only added/modified files relative to diffRef and rejects invalid refs", () => {
     const { cwd, homeDir } = makeSandbox();

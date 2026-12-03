@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 190 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(190);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(190);
+  it("exports 192 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(192);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(192);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(190);
-    expect(summary.providers).toBeGreaterThanOrEqual(121);
+    expect(summary.total).toBe(192);
+    expect(summary.providers).toBeGreaterThanOrEqual(123);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(190);
+    ).toBe(192);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(190);
+    ).toBe(192);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1230,5 +1230,29 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["vectara-api-key", "vectara-api-key", "nomic-api-key", "nomic-api-key"]);
+  });
+
+  it("detects v1.28.17 LlamaCloud and Portkey AI API keys cleanly without false positives", () => {
+    const llxPat = ["llx", "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f"].join("-");
+    const llxEnv = ["lc", "8mP3qR6sT2wZ5bK9dF1gH4jL7nV0xC"].join("_");
+    const pkEnv = ["pk", "9vX3mP6qR2sT5wZ8bK1dF4gH7jL0nC"].join("_");
+    const pkHeader = ["pkhdr", "3a5c7e9b1d4f6h8j2k4m6p8q0s2w4z"].join("_");
+    const lowEntropyLlx = "llx-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholderPk = "your_portkey_api_key_here";
+    const sample = [
+      `LLAMAPARSE_TOKEN="${llxPat}"`,
+      `LLAMA_CLOUD_API_KEY=${llxEnv}`,
+      `PORTKEY_API_KEY="${pkEnv}"`,
+      `x-portkey-api-key: ${pkHeader}`,
+      `LLAMA_CLOUD_API_KEY=${lowEntropyLlx}`,
+      `PORTKEY_API_KEY=${placeholderPk}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual([
+      "llamacloud-api-key",
+      "llamacloud-api-key",
+      "portkey-api-key",
+      "portkey-api-key",
+    ]);
   });
 });

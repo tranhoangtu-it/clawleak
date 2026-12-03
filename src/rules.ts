@@ -2298,4 +2298,31 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.5,
     redactionTag: "NOMIC_API_KEY",
   },
+  {
+    id: "llamacloud-api-key",
+    name: "LlamaCloud API Key",
+    provider: "LlamaCloud",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "LlamaCloud / LlamaParse API key (llx-*) or token paired with LLAMA_CLOUD_API_KEY / LLAMACLOUD_API_KEY.",
+    pattern:
+      /(?:LLAMA_?CLOUD_API_KEY["'\s:=]+|\b(?=llx-[A-Za-z0-9_-]{32,80}))([A-Za-z0-9_-]{24,84})(?=[^A-Za-z0-9_-]|$)/g,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "LLAMACLOUD_API_KEY",
+  },
+  {
+    id: "portkey-api-key",
+    name: "Portkey AI Gateway API Key",
+    provider: "Portkey",
+    severity: "high",
+    category: "ai-llm",
+    description: "Portkey AI Gateway API key paired with PORTKEY_API_KEY or x-portkey-api-key.",
+    pattern:
+      /(?:PORTKEY_API_KEY["'\s:=]+|x-portkey-api-key["'\s:=]+)([A-Za-z0-9+/=_-]{24,64})(?=[^A-Za-z0-9+/=_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.5,
+    redactionTag: "PORTKEY_API_KEY",
+  },
 ];
