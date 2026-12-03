@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 202 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(202);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(202);
+  it("exports 204 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(204);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(204);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(202);
+    expect(summary.total).toBe(204);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(202);
+    ).toBe(204);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(202);
+    ).toBe(204);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1343,5 +1343,21 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["lmnt-api-key", "rime-api-key"]);
+  });
+
+  it("detects v1.28.23 Soniox and Sarvam AI speech API keys cleanly without false positives", () => {
+    const sonioxTok = ["sx", "7kL2mN9pQ4rT6vW8xZ1aB3cD5eF0gH"].join("_");
+    const sarvamTok = ["srv", "3hJ6kM9nP2qR5tV8wX1yZ4bC7dF0gL"].join("_");
+    const lowEntropy = "sx_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_sarvam_api_key_here";
+    const sample = [
+      `SONIOX_API_KEY="${sonioxTok}"`,
+      `SARVAM_API_KEY=${sarvamTok}`,
+      `SARVAM_API_SUBSCRIPTION_KEY="${sarvamTok}"`,
+      `SONIOX_API_KEY=${lowEntropy}`,
+      `SARVAM_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["soniox-api-key", "sarvam-api-key", "sarvam-api-key"]);
   });
 });

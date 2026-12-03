@@ -2453,4 +2453,30 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.3,
     redactionTag: "RIME_API_KEY",
   },
+  {
+    id: "soniox-api-key",
+    name: "Soniox Speech AI API Key",
+    provider: "Soniox",
+    severity: "high",
+    category: "ai-llm",
+    description: "Soniox real-time speech recognition API key paired with SONIOX_API_KEY.",
+    pattern: /(?:SONIOX_API_KEY["'\s:=]+)([A-Za-z0-9_-]{24,80})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "SONIOX_API_KEY",
+  },
+  {
+    id: "sarvam-api-key",
+    name: "Sarvam AI Voice & Indic API Key",
+    provider: "Sarvam AI",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Sarvam AI voice/Indic speech API key paired with SARVAM_API_KEY or SARVAM_API_SUBSCRIPTION_KEY.",
+    pattern:
+      /(?:SARVAM_(?:API(?:_SUBSCRIPTION)?_KEY)["'\s:=]+)([A-Za-z0-9_-]{24,80})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "SARVAM_API_KEY",
+  },
 ];
