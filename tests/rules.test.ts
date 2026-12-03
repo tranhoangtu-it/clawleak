@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 216 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(216);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(216);
+  it("exports 218 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(218);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(218);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(216);
+    expect(summary.total).toBe(218);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(216);
+    ).toBe(218);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(216);
+    ).toBe(218);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1450,5 +1450,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["recall-api-key", "symbl-api-key"]);
+  });
+
+  it("detects v1.28.30 Fathom and Grain meeting/conversation AI API keys cleanly without false positives", () => {
+    const fathomTok = ["fth", "9xN3qR7vU2wZ5aC8eF1hJ4kM7pS0tV"].join("_");
+    const grainTok = ["grn", "4kM8pS2vW6yB0dE3gH7jL1nQ5rT9xZ"].join("_");
+    const lowEntropy = "fth_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_grain_api_key_here";
+    const sample = [
+      `FATHOM_API_KEY="${fathomTok}"`,
+      `GRAIN_API_KEY=${grainTok}`,
+      `FATHOM_API_KEY=${lowEntropy}`,
+      `GRAIN_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["fathom-api-key", "grain-api-key"]);
   });
 });
