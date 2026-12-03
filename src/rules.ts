@@ -2677,4 +2677,30 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.3,
     redactionTag: "AVOMA_API_KEY",
   },
+  {
+    id: "chorus-api-key",
+    name: "Chorus.ai Conversation Intelligence API Key",
+    provider: "Chorus",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Chorus.ai conversation intelligence & call recording API key paired with CHORUS_API_KEY.",
+    pattern: /(?:CHORUS_API_KEY["'\s:=]+)([A-Za-z0-9_-]{24,80})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "CHORUS_API_KEY",
+  },
+  {
+    id: "clari-api-key",
+    name: "Clari Copilot Revenue Intelligence API Key",
+    provider: "Clari",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Clari Copilot revenue intelligence & meeting AI API key paired with CLARI_API_KEY.",
+    pattern: /(?:CLARI_API_KEY["'\s:=]+)([A-Za-z0-9_-]{24,80})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "CLARI_API_KEY",
+  },
 ];

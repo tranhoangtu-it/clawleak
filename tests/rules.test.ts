@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 220 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(220);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(220);
+  it("exports 222 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(222);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(222);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(220);
+    expect(summary.total).toBe(222);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(220);
+    ).toBe(222);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(220);
+    ).toBe(222);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1480,5 +1480,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["gong-api-key", "avoma-api-key"]);
+  });
+
+  it("detects v1.28.32 Chorus and Clari conversation/revenue AI API keys cleanly without false positives", () => {
+    const chorusTok = ["chr", "5mP8sV2xZ6bE0hK3nQ7tU1wY5aC9fH"].join("_");
+    const clariTok = ["clr", "8nQ2tU6wY0bE4hK8nR1uX5zD9gJ3mP"].join("_");
+    const lowEntropy = "chr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_clari_api_key_here";
+    const sample = [
+      `CHORUS_API_KEY="${chorusTok}"`,
+      `CLARI_API_KEY=${clariTok}`,
+      `CHORUS_API_KEY=${lowEntropy}`,
+      `CLARI_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["chorus-api-key", "clari-api-key"]);
   });
 });
