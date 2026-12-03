@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 192 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(192);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(192);
+  it("exports 194 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(194);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(194);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(192);
+    expect(summary.total).toBe(194);
     expect(summary.providers).toBeGreaterThanOrEqual(123);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(192);
+    ).toBe(194);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(192);
+    ).toBe(194);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1254,5 +1254,24 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
       "portkey-api-key",
       "portkey-api-key",
     ]);
+  });
+
+  it("detects v1.28.18 Gladia and Vapi Voice AI API keys cleanly without false positives", () => {
+    const gladiaEnv = ["gl", "9xP3mQ6rT2wZ5bK8dF1gH4jL7nV0cA"].join("_");
+    const gladiaHdr = ["6c2f9a4b", "8d1e", "47c3", "9b2a", "5e8f1c3d7a9e"].join("-");
+    const vapiPriv = ["vp", "7mN2qR5tW8zB1dF4gH6jL9nP3sV0xC"].join("_");
+    const vapiPub = ["3b8d1f4a", "9c2e", "46b7", "8a1d", "7f3c9e5b2a4d"].join("-");
+    const lowEntropyGladia = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholderVapi = "your_vapi_api_key_here";
+    const sample = [
+      `GLADIA_API_KEY="${gladiaEnv}"`,
+      `x-gladia-key: ${gladiaHdr}`,
+      `VAPI_PRIVATE_KEY="${vapiPriv}"`,
+      `VAPI_API_KEY=${vapiPub}`,
+      `GLADIA_API_KEY=${lowEntropyGladia}`,
+      `VAPI_API_KEY=${placeholderVapi}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["gladia-api-key", "gladia-api-key", "vapi-api-key", "vapi-api-key"]);
   });
 });

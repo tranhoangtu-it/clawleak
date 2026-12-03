@@ -2325,4 +2325,32 @@ export const BUILTIN_RULES: SecretRule[] = [
     minEntropy: 3.5,
     redactionTag: "PORTKEY_API_KEY",
   },
+  {
+    id: "gladia-api-key",
+    name: "Gladia Speech-to-Text API Key",
+    provider: "Gladia",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Gladia Audio / Speech-to-Text API key paired with GLADIA_API_KEY or x-gladia-key header.",
+    pattern:
+      /(?:GLADIA_API_KEY["'\s:=]+|x-gladia-key["'\s:=]+)([A-Za-z0-9_-]{24,64})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "GLADIA_API_KEY",
+  },
+  {
+    id: "vapi-api-key",
+    name: "Vapi Voice AI API Key",
+    provider: "Vapi",
+    severity: "high",
+    category: "ai-llm",
+    description:
+      "Vapi Voice AI private or public API key paired with VAPI_API_KEY or VAPI_PRIVATE_KEY.",
+    pattern:
+      /(?:VAPI_(?:API|PRIVATE|PUBLIC)_KEY["'\s:=]+)([A-Za-z0-9_-]{24,64})(?=[^A-Za-z0-9_-]|$)/gi,
+    captureGroup: 1,
+    minEntropy: 3.3,
+    redactionTag: "VAPI_API_KEY",
+  },
 ];
