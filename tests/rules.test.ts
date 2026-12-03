@@ -119,9 +119,9 @@ const FIXTURES = {
 };
 
 describe("BUILTIN_RULES, masking, entropy & classification", () => {
-  it("exports 200 unique detection rules", () => {
-    expect(BUILTIN_RULES.length).toBe(200);
-    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(200);
+  it("exports 202 unique detection rules", () => {
+    expect(BUILTIN_RULES.length).toBe(202);
+    expect(new Set(BUILTIN_RULES.map((r) => r.id)).size).toBe(202);
   });
 
   it("masks short, medium, and long secrets without exposing full tokens", () => {
@@ -465,20 +465,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
 
   it("summarizes rule counts by severity, category, and distinct providers", () => {
     const summary = summarizeRules(BUILTIN_RULES);
-    expect(summary.total).toBe(200);
+    expect(summary.total).toBe(202);
     expect(summary.providers).toBeGreaterThanOrEqual(125);
     expect(
       summary.bySeverity.critical +
         summary.bySeverity.high +
         summary.bySeverity.medium +
         summary.bySeverity.low,
-    ).toBe(200);
+    ).toBe(202);
     expect(
       summary.byCategory["ai-llm"] +
         summary.byCategory["cloud-vcs"] +
         summary.byCategory["infra-auth"] +
         summary.byCategory["agent-config"],
-    ).toBe(200);
+    ).toBe(202);
   });
 
   it("filters rules by provider and limit cleanly", () => {
@@ -1328,5 +1328,20 @@ describe("BUILTIN_RULES, masking, entropy & classification", () => {
     ].join("\n");
     const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
     expect(ids).toEqual(["speechmatics-api-key", "murf-api-key", "murf-api-key"]);
+  });
+
+  it("detects v1.28.22 LMNT and Rime voice AI API keys cleanly without false positives", () => {
+    const lmntTok = ["lmnt", "sk_9aB4cD7eF1gH3jK6mN8pQ2rT5vW0xZ"].join("_");
+    const rimeTok = ["rm", "5zX8cV2bN6mK9jH4gF7dS1aP3wE0qR"].join("_");
+    const lowEntropy = "lmnt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const placeholder = "your_rime_api_key_here";
+    const sample = [
+      `LMNT_API_KEY="${lmntTok}"`,
+      `RIME_API_KEY=${rimeTok}`,
+      `LMNT_API_KEY=${lowEntropy}`,
+      `RIME_API_KEY=${placeholder}`,
+    ].join("\n");
+    const ids = scanText(sample, { file: ".env", source: "dotenv" }).map((f) => f.id);
+    expect(ids).toEqual(["lmnt-api-key", "rime-api-key"]);
   });
 });
